@@ -71,7 +71,7 @@ export function AnalystChat({
   }
 
   return (
-    <div className="flex flex-1 flex-col">
+    <div className="flex flex-1 flex-col lg:max-w-3xl">
       {!hasProvider ? (
         <div className="mb-4 rounded-xl border border-amber-500/50 bg-amber-500/10 p-4 text-sm">
           <p className="font-medium">No AI provider configured</p>
@@ -167,7 +167,7 @@ export function AnalystChat({
       </div>
 
       <form
-        className="sticky bottom-20 flex items-end gap-2 bg-background/95 py-2"
+        className="sticky bottom-20 flex items-end gap-2 bg-background/95 py-2 lg:bottom-0 lg:py-3"
         onSubmit={(event) => {
           event.preventDefault();
           submit(input);

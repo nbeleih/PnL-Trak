@@ -17,7 +17,7 @@ export function ImportForm({ defaultText }: { defaultText?: string }) {
   const [idempotencyKey] = useState(() => crypto.randomUUID());
 
   return (
-    <form action={formAction} className="space-y-4">
+    <form action={formAction} className="space-y-4 lg:max-w-3xl">
       <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
       <div className="space-y-2">
         <Label htmlFor="sourceText">Describe your trades</Label>

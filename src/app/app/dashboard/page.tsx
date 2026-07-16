@@ -95,19 +95,19 @@ export default async function DashboardPage({
             {from === "1970-01-01" ? "All time" : `${from} → ${today}`}
           </p>
         </div>
-        <Button asChild size="sm">
+        <Button asChild size="sm" className="lg:hidden">
           <Link href="/app/trades/new?mode=quick">Add trade</Link>
         </Button>
       </div>
 
-      <div className="flex gap-1 rounded-lg bg-muted p-1" role="tablist">
+      <div className="flex gap-1 rounded-lg bg-muted p-1 lg:w-fit" role="tablist">
         {PERIODS.map((p) => (
           <Link
             key={p.key}
             role="tab"
             aria-selected={p.key === period}
             href={`/app/dashboard?period=${p.key}`}
-            className={`flex-1 rounded-md px-3 py-1.5 text-center text-sm font-medium transition-colors ${
+            className={`flex-1 rounded-md px-3 py-1.5 text-center text-sm font-medium transition-colors lg:flex-none lg:px-6 ${
               p.key === period
                 ? "bg-background shadow-sm"
                 : "text-muted-foreground hover:text-foreground"
@@ -130,7 +130,7 @@ export default async function DashboardPage({
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
             <Stat
               label="Net P&L"
               value={formatPnl(perf.netPnl, currency, locale)}

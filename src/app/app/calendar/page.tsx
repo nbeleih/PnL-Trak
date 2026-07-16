@@ -154,7 +154,7 @@ export default async function CalendarPage({
               key={key}
               href={`/app/day/${key}`}
               aria-label={`${format(date, "MMMM d")}: ${stateLabel}${day ? `, ${day.tradeCount} trades` : ""}`}
-              className={`flex min-h-16 flex-col rounded-lg border p-1.5 text-left transition-colors hover:bg-accent ${
+              className={`flex min-h-16 flex-col rounded-lg border p-1.5 text-left transition-colors hover:bg-accent lg:min-h-24 lg:p-2 ${
                 inMonth ? "" : "opacity-40"
               } ${isToday ? "border-primary" : ""} ${
                 day && day.tradeCount > 0
@@ -170,7 +170,7 @@ export default async function CalendarPage({
               {day && day.tradeCount > 0 ? (
                 <span className="mt-auto">
                   <span
-                    className={`block truncate text-[11px] font-semibold tabular-nums ${tone}`}
+                    className={`block truncate text-[11px] font-semibold tabular-nums lg:text-sm ${tone}`}
                   >
                     {day.hasOpenTrades && day.netPnl === 0
                       ? "open"

@@ -24,7 +24,7 @@ export function PreferencesForm({ defaults }: Props) {
   }, [state]);
 
   return (
-    <form action={formAction} className="space-y-5">
+    <form action={formAction} className="space-y-5 lg:max-w-2xl">
       <PreferencesFields defaults={defaults} />
       {state.error ? (
         <p role="alert" className="text-sm text-destructive">

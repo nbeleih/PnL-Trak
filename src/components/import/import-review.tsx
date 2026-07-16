@@ -158,7 +158,7 @@ export function ImportReview({
   const highlight = "ring-2 ring-amber-500/60";
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 lg:max-w-3xl">
       {(unresolvedQuestions.length > 0 || importWarnings.length > 0) && (
         <div className="space-y-1 rounded-xl border border-amber-500/50 bg-amber-500/10 p-4 text-sm">
           {[...unresolvedQuestions, ...importWarnings].map((item, i) => (
@@ -354,7 +354,7 @@ export function ImportReview({
         );
       })}
 
-      <div className="sticky bottom-20 bg-background/95 py-2">
+      <div className="sticky bottom-20 bg-background/95 py-2 lg:bottom-0 lg:py-3">
         <Button
           size="lg"
           className="w-full"

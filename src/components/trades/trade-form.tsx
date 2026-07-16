@@ -103,7 +103,11 @@ export function TradeForm({
     : baseDefaults;
 
   return (
-    <form key={state.nonce ?? 0} action={formAction} className="space-y-5">
+    <form
+      key={state.nonce ?? 0}
+      action={formAction}
+      className="space-y-5 lg:max-w-2xl"
+    >
       <div className="grid grid-cols-2 gap-4">
         <div className="space-y-2">
           <Label htmlFor="tradeDate">Date</Label>
@@ -443,7 +447,7 @@ export function TradeForm({
         </p>
       ) : null}
 
-      <div className="sticky bottom-20 flex gap-3 bg-background/95 py-2">
+      <div className="sticky bottom-20 flex gap-3 bg-background/95 py-2 lg:bottom-0 lg:py-3">
         <Button type="submit" size="lg" className="flex-1" disabled={pending}>
           {pending ? "Saving…" : submitLabel}
         </Button>

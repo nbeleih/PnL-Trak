@@ -28,7 +28,7 @@ export default async function IntegrationsPage() {
   ]);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 lg:max-w-2xl">
       <div>
         <h1 className="text-xl font-semibold tracking-tight">
           AI integrations

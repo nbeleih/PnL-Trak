@@ -40,7 +40,7 @@ export function JournalForm({ date, defaults }: Props) {
   );
 
   return (
-    <form action={formAction} className="space-y-5">
+    <form action={formAction} className="space-y-5 lg:max-w-2xl">
       <input type="hidden" name="journalDate" value={date} />
 
       <div className="space-y-2">
@@ -154,7 +154,7 @@ export function JournalForm({ date, defaults }: Props) {
         </p>
       ) : null}
 
-      <div className="sticky bottom-20 flex gap-3 bg-background/95 py-2">
+      <div className="sticky bottom-20 flex gap-3 bg-background/95 py-2 lg:bottom-0 lg:py-3">
         <Button type="submit" size="lg" className="flex-1" disabled={pending}>
           {pending ? "Saving…" : "Save journal"}
         </Button>
