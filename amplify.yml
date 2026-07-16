@@ -1,0 +1,23 @@
+version: 1
+frontend:
+  phases:
+    preBuild:
+      commands:
+        - nvm install 22
+        - nvm use 22
+        - npm ci
+    build:
+      commands:
+        # Amplify exposes console env vars at build time only. Next.js SSR
+        # (Amplify web compute) needs the server-side ones at runtime, so
+        # write them into .env.production for the build output.
+        - env | grep -e NEXT_PUBLIC_SUPABASE_URL -e NEXT_PUBLIC_SUPABASE_ANON_KEY -e APP_ENCRYPTION_KEY -e OPENAI_API_KEY -e ANTHROPIC_API_KEY >> .env.production || true
+        - npm run build
+  artifacts:
+    baseDirectory: .next
+    files:
+      - "**/*"
+  cache:
+    paths:
+      - node_modules/**/*
+      - .next/cache/**/*
