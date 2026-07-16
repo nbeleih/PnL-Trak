@@ -13,6 +13,7 @@ import { requireOnboarded } from "@/lib/auth/context";
 import { signOut } from "@/lib/auth/actions";
 import { Button } from "@/components/ui/button";
 import { DeleteAccountButton } from "@/components/account/delete-account";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
 
 export const metadata = { title: "More" };
 
@@ -94,6 +95,16 @@ export default async function MorePage() {
           );
         })}
       </ul>
+
+      <div className="flex items-center justify-between rounded-xl border p-4">
+        <div>
+          <p className="text-sm font-medium">Appearance</p>
+          <p className="text-xs text-muted-foreground">
+            Light, dark, or follow your device.
+          </p>
+        </div>
+        <ThemeToggle />
+      </div>
 
       <form action={signOut}>
         <Button type="submit" variant="outline" className="w-full">

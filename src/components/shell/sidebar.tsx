@@ -19,6 +19,7 @@ import {
 
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
 
 type NavItem = {
   href: string;
@@ -130,11 +131,14 @@ export function Sidebar({ displayName, email }: Props) {
         <Section title="Settings" items={SETTINGS} pathname={pathname} />
       </nav>
 
-      <div className="border-t px-5 py-4">
-        <p className="truncate text-sm font-medium">{displayName}</p>
-        {email ? (
-          <p className="truncate text-xs text-muted-foreground">{email}</p>
-        ) : null}
+      <div className="flex items-center justify-between gap-3 border-t px-5 py-4">
+        <div className="min-w-0">
+          <p className="truncate text-sm font-medium">{displayName}</p>
+          {email ? (
+            <p className="truncate text-xs text-muted-foreground">{email}</p>
+          ) : null}
+        </div>
+        <ThemeToggle className="shrink-0" />
       </div>
     </aside>
   );
