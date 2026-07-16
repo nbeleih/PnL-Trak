@@ -1,0 +1,123 @@
+"use server"
+
+import { revalidatePath } from "next/cache"
+import { redirect } from "next/navigation"
+import { z } from "zod"
+
+import { getUserContext } from "@/lib/auth/context"
+import { createClient } from "@/lib/supabase/server"
+
+export type SettingsState = { error: string | null; saved?: boolean }
+
+const preferencesSchema = z.object({
+  displayName: z.string().trim().min(1, "Enter a display name").max(80),
+  timezone: z
+    .string()
+    .min(1)
+    .refine(
+      (tz) => {
+        try {
+          new Intl.DateTimeFormat("en-US", { timeZone: tz })
+          return true
+        } catch {
+          return false
+        }
+      },
+      { message: "Unknown timezone" }
+    ),
+  defaultCurrency: z
+    .string()
+    .length(3, "Use a 3-letter currency code")
+    .transform((c) => c.toUpperCase()),
+  weekStartsOn: z.enum(["monday", "sunday", "saturday"]),
+  showWeekends: z.boolean(),
+})
+
+function parsePreferencesForm(formData: FormData) {
+  return preferencesSchema.safeParse({
+    displayName: formData.get("displayName"),
+    timezone: formData.get("timezone"),
+    defaultCurrency: formData.get("defaultCurrency"),
+    weekStartsOn: formData.get("weekStartsOn"),
+    showWeekends: formData.get("showWeekends") === "on",
+  })
+}
+
+async function savePreferences(
+  formData: FormData
+): Promise<{ error: string | null }> {
+  const parsed = parsePreferencesForm(formData)
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0].message }
+  }
+
+  const ctx = await getUserContext()
+  const supabase = await createClient()
+
+  const [profileRes, prefsRes] = await Promise.all([
+    supabase
+      .from("profiles")
+      .update({ display_name: parsed.data.displayName })
+      .eq("id", ctx.userId),
+    supabase
+      .from("user_preferences")
+      .update({
+        timezone: parsed.data.timezone,
+        default_currency: parsed.data.defaultCurrency,
+        week_starts_on: parsed.data.weekStartsOn,
+        show_weekends: parsed.data.showWeekends,
+      })
+      .eq("user_id", ctx.userId),
+  ])
+
+  if (profileRes.error || prefsRes.error) {
+    return { error: "Could not save your preferences. Please try again." }
+  }
+  return { error: null }
+}
+
+export async function completeOnboarding(
+  _prev: SettingsState,
+  formData: FormData
+): Promise<SettingsState> {
+  const result = await savePreferences(formData)
+  if (result.error) return { error: result.error }
+
+  const ctx = await getUserContext()
+  const supabase = await createClient()
+
+  // Optional first trading account.
+  const accountName = formData.get("accountName")
+  if (typeof accountName === "string" && accountName.trim().length > 0) {
+    const currency = parsePreferencesForm(formData).data?.defaultCurrency ?? "USD"
+    const { error } = await supabase.from("trading_accounts").insert({
+      workspace_id: ctx.workspace.id,
+      name: accountName.trim().slice(0, 80),
+      currency,
+      is_default: true,
+    })
+    if (error) {
+      return { error: "Could not create the trading account." }
+    }
+  }
+
+  const { error } = await supabase
+    .from("profiles")
+    .update({ onboarded_at: new Date().toISOString() })
+    .eq("id", ctx.userId)
+  if (error) {
+    return { error: "Could not finish onboarding. Please try again." }
+  }
+
+  redirect("/app/dashboard")
+}
+
+export async function updatePreferences(
+  _prev: SettingsState,
+  formData: FormData
+): Promise<SettingsState> {
+  const result = await savePreferences(formData)
+  if (result.error) return { error: result.error }
+  revalidatePath("/app", "layout")
+  return { error: null, saved: true }
+}

@@ -1,0 +1,128 @@
+import { getUserContext } from "@/lib/auth/context"
+import { createClient } from "@/lib/supabase/server"
+import type { Tables } from "@/lib/database.types"
+import {
+  tradeDirectionValues,
+  tradeOutcomeValues,
+  tradeSymbolValues,
+} from "@/lib/trades/schema"
+
+export type TradeWithSetups = Tables<"trades"> & {
+  trade_setup_links: { is_primary: boolean; trade_setups: { id: string; name: string } | null }[]
+}
+
+export type TradeFilters = {
+  from?: string
+  to?: string
+  symbol?: string
+  direction?: string
+  outcome?: string
+  accountId?: string
+  page?: number
+}
+
+export const TRADES_PAGE_SIZE = 25
+
+export async function listTrades(filters: TradeFilters = {}) {
+  const ctx = await getUserContext()
+  const supabase = await createClient()
+
+  let query = supabase
+    .from("trades")
+    .select(
+      "*, trade_setup_links(is_primary, trade_setups(id, name))",
+      { count: "exact" }
+    )
+    .eq("workspace_id", ctx.workspace.id)
+    .is("deleted_at", null)
+    .order("trade_date", { ascending: false })
+    .order("created_at", { ascending: false })
+
+  if (filters.from) query = query.gte("trade_date", filters.from)
+  if (filters.to) query = query.lte("trade_date", filters.to)
+  if (
+    filters.symbol &&
+    (tradeSymbolValues as readonly string[]).includes(filters.symbol)
+  ) {
+    query = query.eq(
+      "symbol",
+      filters.symbol as (typeof tradeSymbolValues)[number]
+    )
+  }
+  if (
+    filters.direction &&
+    (tradeDirectionValues as readonly string[]).includes(filters.direction)
+  ) {
+    query = query.eq(
+      "direction",
+      filters.direction as (typeof tradeDirectionValues)[number]
+    )
+  }
+  if (
+    filters.outcome &&
+    (tradeOutcomeValues as readonly string[]).includes(filters.outcome)
+  ) {
+    query = query.eq(
+      "outcome",
+      filters.outcome as (typeof tradeOutcomeValues)[number]
+    )
+  }
+  if (filters.accountId) query = query.eq("account_id", filters.accountId)
+
+  const page = Math.max(1, filters.page ?? 1)
+  const fromIdx = (page - 1) * TRADES_PAGE_SIZE
+  query = query.range(fromIdx, fromIdx + TRADES_PAGE_SIZE - 1)
+
+  const { data, count, error } = await query
+  if (error) throw error
+  return {
+    trades: (data ?? []) as TradeWithSetups[],
+    total: count ?? 0,
+    page,
+    pageSize: TRADES_PAGE_SIZE,
+  }
+}
+
+export async function getTrade(tradeId: string) {
+  const ctx = await getUserContext()
+  const supabase = await createClient()
+
+  const { data } = await supabase
+    .from("trades")
+    .select("*, trade_setup_links(is_primary, trade_setups(id, name))")
+    .eq("id", tradeId)
+    .eq("workspace_id", ctx.workspace.id)
+    .is("deleted_at", null)
+    .maybeSingle()
+
+  return data as TradeWithSetups | null
+}
+
+export async function listAccounts() {
+  const ctx = await getUserContext()
+  const supabase = await createClient()
+  const { data } = await supabase
+    .from("trading_accounts")
+    .select("id, name, currency, is_default")
+    .eq("workspace_id", ctx.workspace.id)
+    .is("archived_at", null)
+    .order("created_at")
+  return data ?? []
+}
+
+export async function listTradesForRange(from: string, to: string) {
+  const ctx = await getUserContext()
+  const supabase = await createClient()
+  const { data, error } = await supabase
+    .from("trades")
+    .select(
+      "id, trade_date, net_pnl, outcome, r_multiple, followed_rules, symbol, direction, currency"
+    )
+    .eq("workspace_id", ctx.workspace.id)
+    .is("deleted_at", null)
+    .gte("trade_date", from)
+    .lte("trade_date", to)
+    .order("trade_date")
+  if (error) throw error
+  return data ?? []
+}

@@ -1,0 +1,135 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+
+const COMMON_CURRENCIES = ["USD", "EUR", "GBP", "CAD", "AUD", "JPY", "CHF"];
+
+type Props = {
+  defaults: {
+    displayName: string;
+    timezone: string;
+    defaultCurrency: string;
+    weekStartsOn: "monday" | "sunday" | "saturday";
+    showWeekends: boolean;
+  };
+  /** When true, an unset timezone is auto-filled from the device. */
+  detectTimezone?: boolean;
+};
+
+export function PreferencesFields({ defaults, detectTimezone }: Props) {
+  const [timezone, setTimezone] = useState(defaults.timezone);
+  const [showWeekends, setShowWeekends] = useState(defaults.showWeekends);
+  const timezones =
+    typeof Intl.supportedValuesOf === "function"
+      ? Intl.supportedValuesOf("timeZone")
+      : [defaults.timezone];
+
+  useEffect(() => {
+    if (detectTimezone && defaults.timezone === "UTC") {
+      const detected = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (detected) setTimezone(detected);
+    }
+  }, [detectTimezone, defaults.timezone]);
+
+  return (
+    <>
+      <div className="space-y-2">
+        <Label htmlFor="displayName">Display name</Label>
+        <Input
+          id="displayName"
+          name="displayName"
+          required
+          maxLength={80}
+          defaultValue={defaults.displayName}
+          placeholder="How should we greet you?"
+        />
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="timezone">Timezone</Label>
+        <Select
+          name="timezone"
+          value={timezone}
+          onValueChange={(value) => {
+            if (value) setTimezone(value);
+          }}
+        >
+          <SelectTrigger id="timezone" className="w-full">
+            <SelectValue placeholder="Select timezone" />
+          </SelectTrigger>
+          <SelectContent className="max-h-72">
+            {timezones.map((tz) => (
+              <SelectItem key={tz} value={tz}>
+                {tz.replaceAll("_", " ")}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <p className="text-xs text-muted-foreground">
+          Used to resolve trade dates and “yesterday”-style entries.
+        </p>
+      </div>
+
+      <div className="grid grid-cols-2 gap-4">
+        <div className="space-y-2">
+          <Label htmlFor="defaultCurrency">Currency</Label>
+          <Select name="defaultCurrency" defaultValue={defaults.defaultCurrency}>
+            <SelectTrigger id="defaultCurrency" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {COMMON_CURRENCIES.map((c) => (
+                <SelectItem key={c} value={c}>
+                  {c}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="weekStartsOn">Week starts on</Label>
+          <Select
+            name="weekStartsOn"
+            items={{ monday: "Monday", sunday: "Sunday", saturday: "Saturday" }}
+            defaultValue={defaults.weekStartsOn}
+          >
+            <SelectTrigger id="weekStartsOn" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="monday">Monday</SelectItem>
+              <SelectItem value="sunday">Sunday</SelectItem>
+              <SelectItem value="saturday">Saturday</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+
+      <div className="flex items-center justify-between rounded-lg border p-3">
+        <div>
+          <Label htmlFor="showWeekends">Show weekends</Label>
+          <p className="text-xs text-muted-foreground">
+            Display Saturday and Sunday on the calendar.
+          </p>
+        </div>
+        <Switch
+          id="showWeekends"
+          name="showWeekends"
+          checked={showWeekends}
+          onCheckedChange={setShowWeekends}
+        />
+      </div>
+    </>
+  );
+}

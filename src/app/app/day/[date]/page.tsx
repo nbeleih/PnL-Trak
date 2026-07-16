@@ -1,0 +1,152 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { format, parseISO } from "date-fns";
+
+import { requireOnboarded } from "@/lib/auth/context";
+import { createClient } from "@/lib/supabase/server";
+import { computePerformance } from "@/lib/analytics/metrics";
+import { formatPnl, pnlToneClass } from "@/lib/format";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+
+export const metadata = { title: "Day" };
+
+export default async function DayPage({
+  params,
+}: {
+  params: Promise<{ date: string }>;
+}) {
+  const { date } = await params;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) notFound();
+
+  const ctx = await requireOnboarded();
+  const supabase = await createClient();
+  const locale = ctx.preferences.number_locale;
+  const currency = ctx.preferences.default_currency;
+
+  const [tradesRes, journalRes] = await Promise.all([
+    supabase
+      .from("trades")
+      .select(
+        "id, symbol, direction, outcome, net_pnl, currency, notes, r_multiple, followed_rules, trade_date"
+      )
+      .eq("workspace_id", ctx.workspace.id)
+      .eq("trade_date", date)
+      .is("deleted_at", null)
+      .order("created_at"),
+    supabase
+      .from("daily_journals")
+      .select("*")
+      .eq("workspace_id", ctx.workspace.id)
+      .eq("journal_date", date)
+      .maybeSingle(),
+  ]);
+
+  const trades = tradesRes.data ?? [];
+  const journal = journalRes.data;
+  const perf = computePerformance(
+    trades.map((t) => ({ ...t, trade_date: date }))
+  );
+
+  return (
+    <div className="space-y-5">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-xl font-semibold tracking-tight">
+            {format(parseISO(date), "EEEE, MMM d, yyyy")}
+          </h1>
+          <p
+            className={`text-sm font-medium tabular-nums ${pnlToneClass(perf.netPnl)}`}
+          >
+            {perf.sampleSize > 0
+              ? `${formatPnl(perf.netPnl, currency, locale)} · ${perf.sampleSize} closed trade${perf.sampleSize === 1 ? "" : "s"}`
+              : "No closed trades"}
+          </p>
+        </div>
+        <Button asChild variant="outline" size="sm">
+          <Link href="/app/calendar">Calendar</Link>
+        </Button>
+      </div>
+
+      <div className="flex gap-2">
+        <Button asChild size="sm">
+          <Link href={`/app/trades/new?mode=quick&date=${date}`}>
+            Add trade
+          </Link>
+        </Button>
+        <Button asChild size="sm" variant="outline">
+          <Link href={`/app/journal/${date}`}>
+            {journal ? "Edit journal" : "Add journal"}
+          </Link>
+        </Button>
+      </div>
+
+      {journal ? (
+        <div className="space-y-2 rounded-xl border p-4">
+          <div className="flex items-center justify-between">
+            <p className="text-sm font-medium">Daily journal</p>
+            {journal.daily_rating ? (
+              <Badge variant="secondary">{journal.daily_rating}/5</Badge>
+            ) : null}
+          </div>
+          {journal.premarket_plan ? (
+            <p className="text-sm">
+              <span className="text-muted-foreground">Plan: </span>
+              {journal.premarket_plan}
+            </p>
+          ) : null}
+          {journal.eod_review ? (
+            <p className="text-sm">
+              <span className="text-muted-foreground">Review: </span>
+              {journal.eod_review}
+            </p>
+          ) : null}
+          {journal.lessons_learned ? (
+            <p className="text-sm">
+              <span className="text-muted-foreground">Lessons: </span>
+              {journal.lessons_learned}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
+      {trades.length === 0 ? (
+        <div className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
+          Nothing journaled for this day yet.
+        </div>
+      ) : (
+        <ul className="divide-y rounded-xl border">
+          {trades.map((trade) => (
+            <li key={trade.id}>
+              <Link
+                href={`/app/trades/${trade.id}`}
+                className="flex items-center gap-3 p-4 transition-colors hover:bg-accent"
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <span className="font-medium">{trade.symbol}</span>
+                    <Badge variant="secondary" className="uppercase">
+                      {trade.direction === "not_applicable"
+                        ? "—"
+                        : trade.direction}
+                    </Badge>
+                  </div>
+                  {trade.notes ? (
+                    <p className="mt-0.5 truncate text-sm text-muted-foreground">
+                      {trade.notes}
+                    </p>
+                  ) : null}
+                </div>
+                <span
+                  className={`shrink-0 font-semibold tabular-nums ${pnlToneClass(trade.net_pnl)}`}
+                >
+                  {formatPnl(trade.net_pnl, trade.currency, locale)}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

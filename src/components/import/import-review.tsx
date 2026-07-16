@@ -1,0 +1,375 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
+import { AlertTriangle, Copy } from "lucide-react";
+import { toast } from "sonner";
+
+import { confirmImport } from "@/lib/import/actions";
+import {
+  tradeDirectionValues,
+  tradeOutcomeValues,
+  tradeSymbolValues,
+} from "@/lib/trades/schema";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
+
+const OUTCOME_ITEMS: Record<string, string> = {
+  take_profit: "Take profit",
+  stop_loss: "Stop loss",
+  partial_profit: "Partial profit",
+  breakeven: "Breakeven",
+  manual_close: "Manual close",
+  open: "Still open",
+  cancelled: "Cancelled",
+};
+const DIRECTION_ITEMS: Record<string, string> = {
+  long: "Long",
+  short: "Short",
+  not_applicable: "N/A",
+};
+const SYMBOL_ITEMS = Object.fromEntries(tradeSymbolValues.map((s) => [s, s]));
+
+export type ReviewRecord = {
+  recordId: string;
+  sourceTextFragment: string | null;
+  tradeDate: string | null;
+  symbol: string | null;
+  direction: string | null;
+  outcome: string | null;
+  pnlAmount: number | null;
+  setupName: string;
+  notes: string;
+  confidence: number | null;
+  lowConfidenceFields: string[];
+  warnings: string[];
+  duplicate:
+    | { kind: "existing"; tradeId: string }
+    | { kind: "within_import"; recordIndex: number }
+    | null;
+};
+
+type EditableRecord = {
+  include: boolean;
+  tradeDate: string;
+  symbol: string;
+  direction: string;
+  outcome: string;
+  netPnl: string;
+  setupName: string;
+  notes: string;
+};
+
+type Props = {
+  importId: string;
+  records: ReviewRecord[];
+  unresolvedQuestions: string[];
+  importWarnings: string[];
+};
+
+export function ImportReview({
+  importId,
+  records,
+  unresolvedQuestions,
+  importWarnings,
+}: Props) {
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const [edits, setEdits] = useState<EditableRecord[]>(() =>
+    records.map((record) => ({
+      // Duplicates start unchecked so they need an explicit opt-in.
+      include: record.duplicate === null,
+      tradeDate: record.tradeDate ?? "",
+      symbol: record.symbol ?? "",
+      direction: record.direction ?? "long",
+      outcome: record.outcome ?? "manual_close",
+      netPnl: record.pnlAmount !== null ? String(record.pnlAmount) : "",
+      setupName: record.setupName,
+      notes: record.notes,
+    }))
+  );
+
+  function update(index: number, patch: Partial<EditableRecord>) {
+    setEdits((prev) =>
+      prev.map((record, i) => (i === index ? { ...record, ...patch } : record))
+    );
+  }
+
+  const includedCount = edits.filter((e) => e.include).length;
+
+  function onConfirm() {
+    for (let i = 0; i < edits.length; i++) {
+      const edit = edits[i];
+      if (!edit.include) continue;
+      if (!edit.tradeDate) {
+        toast.error(`Trade ${i + 1} needs a date before saving.`);
+        return;
+      }
+      if (!edit.symbol) {
+        toast.error(`Trade ${i + 1} needs a symbol before saving.`);
+        return;
+      }
+      if (edit.netPnl === "" || Number.isNaN(Number(edit.netPnl))) {
+        toast.error(`Trade ${i + 1} needs a P&L amount before saving.`);
+        return;
+      }
+    }
+
+    startTransition(async () => {
+      const result = await confirmImport(importId, {
+        records: edits.map((edit, index) => ({
+          recordId: records[index].recordId,
+          include: edit.include,
+          tradeDate: edit.tradeDate,
+          symbol: edit.symbol,
+          direction: edit.direction,
+          outcome: edit.outcome,
+          netPnl: Number(edit.netPnl),
+          setupName: edit.setupName,
+          notes: edit.notes,
+        })),
+      });
+      if (result.error) {
+        toast.error(result.error);
+        return;
+      }
+      toast.success(
+        `Imported ${result.confirmed} trade${result.confirmed === 1 ? "" : "s"}.`
+      );
+      router.refresh();
+    });
+  }
+
+  const low = (record: ReviewRecord, field: string) =>
+    record.lowConfidenceFields.includes(field);
+  const highlight = "ring-2 ring-amber-500/60";
+
+  return (
+    <div className="space-y-4">
+      {(unresolvedQuestions.length > 0 || importWarnings.length > 0) && (
+        <div className="space-y-1 rounded-xl border border-amber-500/50 bg-amber-500/10 p-4 text-sm">
+          {[...unresolvedQuestions, ...importWarnings].map((item, i) => (
+            <p key={i} className="flex gap-2">
+              <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
+              {item}
+            </p>
+          ))}
+        </div>
+      )}
+
+      {records.map((record, index) => {
+        const edit = edits[index];
+        return (
+          <div
+            key={record.recordId}
+            className={cn(
+              "space-y-3 rounded-xl border p-4",
+              !edit.include && "opacity-60"
+            )}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <label className="flex items-center gap-2 font-medium">
+                <Checkbox
+                  checked={edit.include}
+                  onCheckedChange={(checked) =>
+                    update(index, { include: checked === true })
+                  }
+                  aria-label={`Include trade ${index + 1}`}
+                />
+                Trade {index + 1}
+              </label>
+              <div className="flex items-center gap-2">
+                {record.confidence !== null ? (
+                  <Badge
+                    variant={record.confidence < 0.7 ? "destructive" : "secondary"}
+                  >
+                    {Math.round(record.confidence * 100)}% sure
+                  </Badge>
+                ) : null}
+                {record.duplicate ? (
+                  <Badge variant="destructive" className="gap-1">
+                    <Copy className="size-3" aria-hidden />
+                    {record.duplicate.kind === "existing"
+                      ? "Possible duplicate"
+                      : `Same as trade ${record.duplicate.recordIndex + 1}`}
+                  </Badge>
+                ) : null}
+              </div>
+            </div>
+
+            {record.sourceTextFragment ? (
+              <p className="rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">
+                “{record.sourceTextFragment}”
+              </p>
+            ) : null}
+
+            {record.duplicate?.kind === "existing" ? (
+              <p className="text-xs text-muted-foreground">
+                Looks identical to{" "}
+                <Link
+                  href={`/app/trades/${record.duplicate.tradeId}`}
+                  className="underline underline-offset-4"
+                >
+                  an existing trade
+                </Link>
+                — include it only if it really is a separate trade.
+              </p>
+            ) : null}
+
+            {record.warnings.map((warning, i) => (
+              <p key={i} className="flex gap-2 text-xs text-amber-700 dark:text-amber-400">
+                <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+                {warning}
+              </p>
+            ))}
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label htmlFor={`date-${index}`}>Date</Label>
+                <Input
+                  id={`date-${index}`}
+                  type="date"
+                  value={edit.tradeDate}
+                  onChange={(e) => update(index, { tradeDate: e.target.value })}
+                  className={cn(low(record, "tradeDate") && highlight)}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor={`symbol-${index}`}>Symbol</Label>
+                <Select
+                  items={SYMBOL_ITEMS}
+                  value={edit.symbol || undefined}
+                  onValueChange={(v) => v && update(index, { symbol: v })}
+                >
+                  <SelectTrigger
+                    id={`symbol-${index}`}
+                    className={cn(
+                      "w-full",
+                      (low(record, "symbol") || !edit.symbol) && highlight
+                    )}
+                  >
+                    <SelectValue placeholder="Choose…" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {tradeSymbolValues.map((s) => (
+                      <SelectItem key={s} value={s}>
+                        {s}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor={`direction-${index}`}>Direction</Label>
+                <Select
+                  items={DIRECTION_ITEMS}
+                  value={edit.direction}
+                  onValueChange={(v) => v && update(index, { direction: v })}
+                >
+                  <SelectTrigger
+                    id={`direction-${index}`}
+                    className={cn("w-full", low(record, "direction") && highlight)}
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {tradeDirectionValues.map((d) => (
+                      <SelectItem key={d} value={d}>
+                        {DIRECTION_ITEMS[d]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor={`outcome-${index}`}>Outcome</Label>
+                <Select
+                  items={OUTCOME_ITEMS}
+                  value={edit.outcome}
+                  onValueChange={(v) => v && update(index, { outcome: v })}
+                >
+                  <SelectTrigger
+                    id={`outcome-${index}`}
+                    className={cn("w-full", low(record, "outcome") && highlight)}
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {tradeOutcomeValues.map((o) => (
+                      <SelectItem key={o} value={o}>
+                        {OUTCOME_ITEMS[o]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor={`pnl-${index}`}>Net P&L (signed)</Label>
+                <Input
+                  id={`pnl-${index}`}
+                  type="number"
+                  step="0.01"
+                  inputMode="decimal"
+                  value={edit.netPnl}
+                  onChange={(e) => update(index, { netPnl: e.target.value })}
+                  className={cn(low(record, "pnlAmount") && highlight)}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor={`setup-${index}`}>Setup</Label>
+                <Input
+                  id={`setup-${index}`}
+                  maxLength={80}
+                  value={edit.setupName}
+                  onChange={(e) => update(index, { setupName: e.target.value })}
+                  className={cn(low(record, "setupNames") && highlight)}
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <Label htmlFor={`notes-${index}`}>Notes</Label>
+              <Textarea
+                id={`notes-${index}`}
+                rows={2}
+                maxLength={10000}
+                value={edit.notes}
+                onChange={(e) => update(index, { notes: e.target.value })}
+              />
+            </div>
+          </div>
+        );
+      })}
+
+      <div className="sticky bottom-20 bg-background/95 py-2">
+        <Button
+          size="lg"
+          className="w-full"
+          disabled={pending || includedCount === 0}
+          onClick={onConfirm}
+        >
+          {pending
+            ? "Saving…"
+            : `Confirm & save ${includedCount} trade${includedCount === 1 ? "" : "s"}`}
+        </Button>
+        <p className="mt-1 text-center text-xs text-muted-foreground">
+          Saved in one transaction — either every selected trade imports, or
+          none do.
+        </p>
+      </div>
+    </div>
+  );
+}

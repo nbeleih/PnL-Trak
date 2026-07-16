@@ -1,0 +1,53 @@
+import { TZDate } from "@date-fns/tz";
+import { format } from "date-fns";
+
+import { requireOnboarded } from "@/lib/auth/context";
+import { createTrade } from "@/lib/trades/actions";
+import { listAccounts } from "@/lib/trades/queries";
+import { TradeForm } from "@/components/trades/trade-form";
+
+export const metadata = { title: "New trade" };
+
+export default async function NewTradePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ mode?: string; date?: string }>;
+}) {
+  const [ctx, accounts, params] = await Promise.all([
+    requireOnboarded(),
+    listAccounts(),
+    searchParams,
+  ]);
+
+  const mode = params.mode === "quick" ? "quick" : "full";
+  const today = format(
+    TZDate.tz(ctx.preferences.timezone),
+    "yyyy-MM-dd"
+  );
+  const tradeDate =
+    params.date && /^\d{4}-\d{2}-\d{2}$/.test(params.date)
+      ? params.date
+      : today;
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-xl font-semibold tracking-tight">
+          {mode === "quick" ? "Quick trade" : "New trade"}
+        </h1>
+        <p className="text-sm text-muted-foreground">
+          {mode === "quick"
+            ? "Just the essentials — expand for more."
+            : "Log everything about the trade."}
+        </p>
+      </div>
+      <TradeForm
+        action={createTrade}
+        defaults={{ tradeDate }}
+        accounts={accounts}
+        mode={mode}
+        submitLabel="Save trade"
+      />
+    </div>
+  );
+}
