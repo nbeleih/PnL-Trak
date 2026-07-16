@@ -7,7 +7,7 @@ export default async function PreferencesPage() {
   const ctx = await requireOnboarded();
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 lg:mx-auto lg:w-full lg:max-w-2xl">
       <div>
         <h1 className="text-xl font-semibold tracking-tight">Preferences</h1>
         <p className="text-sm text-muted-foreground">

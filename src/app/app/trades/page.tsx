@@ -41,7 +41,7 @@ export default async function TradesPage({
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 lg:mx-auto lg:w-full lg:max-w-4xl">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-xl font-semibold tracking-tight">Trades</h1>

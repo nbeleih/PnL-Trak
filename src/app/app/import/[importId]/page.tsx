@@ -167,7 +167,7 @@ export default async function ImportDetailPage({
     });
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 lg:mx-auto lg:w-full lg:max-w-3xl">
       <div>
         <h1 className="text-xl font-semibold tracking-tight">
           Review extracted trades

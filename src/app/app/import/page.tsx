@@ -34,7 +34,7 @@ export default async function ImportPage() {
   ]);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 lg:mx-auto lg:w-full lg:max-w-3xl">
       <div>
         <h1 className="text-xl font-semibold tracking-tight">AI bulk entry</h1>
         <p className="text-sm text-muted-foreground">

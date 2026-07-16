@@ -30,7 +30,7 @@ export default async function NewTradePage({
       : today;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 lg:mx-auto lg:w-full lg:max-w-2xl">
       <div>
         <h1 className="text-xl font-semibold tracking-tight">
           {mode === "quick" ? "Quick trade" : "New trade"}

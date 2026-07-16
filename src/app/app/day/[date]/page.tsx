@@ -49,7 +49,7 @@ export default async function DayPage({
   );
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 lg:mx-auto lg:w-full lg:max-w-4xl">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-xl font-semibold tracking-tight">

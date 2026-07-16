@@ -23,7 +23,7 @@ export default async function AiPage() {
   ]);
 
   return (
-    <div className="flex flex-1 flex-col space-y-4">
+    <div className="flex w-full flex-1 flex-col space-y-4 lg:mx-auto lg:max-w-3xl">
       <div>
         <h1 className="text-xl font-semibold tracking-tight">AI Analyst</h1>
         <p className="text-sm text-muted-foreground">

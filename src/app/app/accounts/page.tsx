@@ -9,7 +9,7 @@ export default async function AccountsPage() {
   const accounts = await listAccounts();
 
   return (
-    <div className="space-y-6 lg:max-w-2xl">
+    <div className="space-y-6 lg:mx-auto lg:w-full lg:max-w-2xl">
       <div>
         <h1 className="text-xl font-semibold tracking-tight">
           Trading accounts

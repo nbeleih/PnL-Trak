@@ -48,7 +48,7 @@ export default async function ConversationPage({
     }));
 
   return (
-    <div className="flex flex-1 flex-col space-y-4">
+    <div className="flex w-full flex-1 flex-col space-y-4 lg:mx-auto lg:max-w-3xl">
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <h1 className="truncate text-lg font-semibold tracking-tight">

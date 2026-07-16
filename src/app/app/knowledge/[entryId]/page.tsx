@@ -27,7 +27,7 @@ export default async function KnowledgeEntryPage({
   const boundAction = updateKnowledgeEntry.bind(null, entry.id);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 lg:mx-auto lg:w-full lg:max-w-2xl">
       <div className="flex items-start justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
