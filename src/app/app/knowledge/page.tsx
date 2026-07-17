@@ -70,7 +70,7 @@ export default async function KnowledgePage({
             <li key={entry.id}>
               <Link
                 href={`/app/knowledge/${entry.id}`}
-                className="block p-4 transition-colors hover:bg-accent"
+                className="block p-4 transition-colors hover:bg-accent active:bg-accent"
               >
                 <div className="flex items-center gap-2">
                   <span className="font-medium">{entry.title}</span>

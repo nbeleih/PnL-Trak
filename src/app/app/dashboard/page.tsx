@@ -225,7 +225,7 @@ export default async function DashboardPage({
                 <li key={trade.id}>
                   <Link
                     href={`/app/trades/${trade.id}`}
-                    className="flex items-center gap-3 p-3 transition-colors hover:bg-accent"
+                    className="flex items-center gap-3 p-3 transition-colors hover:bg-accent active:bg-accent"
                   >
                     <div className="min-w-0 flex-1">
                       <span className="font-medium">{trade.symbol}</span>

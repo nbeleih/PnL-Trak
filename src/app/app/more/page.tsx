@@ -75,7 +75,7 @@ export default async function MorePage() {
             <li key={link.href}>
               <Link
                 href={link.href}
-                className="flex items-center gap-4 p-4 transition-colors hover:bg-accent"
+                className="flex items-center gap-4 p-4 transition-colors hover:bg-accent active:bg-accent"
               >
                 <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted">
                   <Icon className="size-4" aria-hidden />

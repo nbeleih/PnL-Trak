@@ -42,9 +42,9 @@ export function BottomNav() {
                   type="button"
                   onClick={() => setAddOpen(true)}
                   aria-label="Add entry"
-                  className="flex flex-col items-center justify-center gap-1"
+                  className="group flex flex-col items-center justify-center gap-1"
                 >
-                  <span className="flex size-10 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm">
+                  <span className="flex size-10 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm transition-transform duration-100 group-active:scale-90">
                     <Plus className="size-5" aria-hidden />
                   </span>
                 </button>
@@ -58,7 +58,7 @@ export function BottomNav() {
                 href={item.href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex flex-col items-center justify-center gap-1 text-[11px] font-medium",
+                  "flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition-opacity duration-100 active:opacity-50",
                   active ? "text-foreground" : "text-muted-foreground"
                 )}
               >

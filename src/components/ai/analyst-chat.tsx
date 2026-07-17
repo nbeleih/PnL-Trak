@@ -106,7 +106,7 @@ export function AnalystChat({
                     key={suggestion}
                     type="button"
                     onClick={() => submit(suggestion)}
-                    className="rounded-xl border p-3 text-left text-sm transition-colors hover:bg-accent"
+                    className="rounded-xl border p-3 text-left text-sm transition-colors hover:bg-accent active:bg-accent"
                   >
                     {suggestion}
                   </button>

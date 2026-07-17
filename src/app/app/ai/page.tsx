@@ -39,7 +39,7 @@ export default async function AiPage() {
             <Link
               key={conversation.id}
               href={`/app/ai/c/${conversation.id}`}
-              className="max-w-48 shrink-0 truncate rounded-full border px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-accent"
+              className="max-w-48 shrink-0 truncate rounded-full border px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-accent active:bg-accent"
             >
               {conversation.title}
             </Link>

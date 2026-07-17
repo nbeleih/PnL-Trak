@@ -61,7 +61,7 @@ export function AddSheet({ open, onOpenChange }: Props) {
                 key={option.href}
                 href={option.href}
                 onClick={() => onOpenChange(false)}
-                className="flex items-center gap-4 rounded-xl border p-4 transition-colors hover:bg-accent"
+                className="flex items-center gap-4 rounded-xl border p-4 transition-colors hover:bg-accent active:bg-accent"
               >
                 <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted">
                   <Icon className="size-5" aria-hidden />

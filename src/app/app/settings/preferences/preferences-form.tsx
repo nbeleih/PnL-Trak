@@ -25,7 +25,7 @@ export function PreferencesForm({ defaults }: Props) {
 
   return (
     <form action={formAction} className="space-y-5 lg:max-w-2xl">
-      <PreferencesFields defaults={defaults} />
+      <PreferencesFields defaults={defaults} showWeekendToggle={false} />
       {state.error ? (
         <p role="alert" className="text-sm text-destructive">
           {state.error}

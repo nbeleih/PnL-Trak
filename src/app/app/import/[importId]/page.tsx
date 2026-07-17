@@ -103,7 +103,7 @@ export default async function ImportDetailPage({
               <li key={record.id}>
                 <Link
                   href={`/app/trades/${record.trade_id}`}
-                  className="flex items-center gap-3 p-4 transition-colors hover:bg-accent"
+                  className="flex items-center gap-3 p-4 transition-colors hover:bg-accent active:bg-accent"
                 >
                   <div className="min-w-0 flex-1">
                     <span className="font-medium">{parsed.symbol}</span>

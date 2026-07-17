@@ -66,7 +66,7 @@ export default async function ImportPage() {
               <li key={item.id}>
                 <Link
                   href={`/app/import/${item.id}`}
-                  className="flex items-center gap-3 p-3 transition-colors hover:bg-accent"
+                  className="flex items-center gap-3 p-3 transition-colors hover:bg-accent active:bg-accent"
                 >
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm">{item.source_text}</p>

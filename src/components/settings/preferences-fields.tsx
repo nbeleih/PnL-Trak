@@ -25,9 +25,15 @@ type Props = {
   };
   /** When true, an unset timezone is auto-filled from the device. */
   detectTimezone?: boolean;
+  /** The calendar page owns this toggle now; onboarding still shows it. */
+  showWeekendToggle?: boolean;
 };
 
-export function PreferencesFields({ defaults, detectTimezone }: Props) {
+export function PreferencesFields({
+  defaults,
+  detectTimezone,
+  showWeekendToggle = true,
+}: Props) {
   const [timezone, setTimezone] = useState(defaults.timezone);
   const [showWeekends, setShowWeekends] = useState(defaults.showWeekends);
   const timezones =
@@ -116,20 +122,23 @@ export function PreferencesFields({ defaults, detectTimezone }: Props) {
         </div>
       </div>
 
-      <div className="flex items-center justify-between rounded-lg border p-3">
-        <div>
-          <Label htmlFor="showWeekends">Show weekends</Label>
-          <p className="text-xs text-muted-foreground">
-            Display Saturday and Sunday on the calendar.
-          </p>
+      {showWeekendToggle ? (
+        <div className="flex items-center justify-between rounded-lg border p-3">
+          <div>
+            <Label htmlFor="showWeekends">Show weekends</Label>
+            <p className="text-xs text-muted-foreground">
+              Display Saturday and Sunday on the calendar.
+            </p>
+          </div>
+          <input type="hidden" name="weekendFieldPresent" value="1" />
+          <Switch
+            id="showWeekends"
+            name="showWeekends"
+            checked={showWeekends}
+            onCheckedChange={setShowWeekends}
+          />
         </div>
-        <Switch
-          id="showWeekends"
-          name="showWeekends"
-          checked={showWeekends}
-          onCheckedChange={setShowWeekends}
-        />
-      </div>
+      ) : null}
     </>
   );
 }

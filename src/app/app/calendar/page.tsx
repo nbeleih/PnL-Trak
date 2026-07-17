@@ -3,6 +3,7 @@ import { TZDate } from "@date-fns/tz";
 import {
   addDays,
   addMonths,
+  addYears,
   endOfMonth,
   endOfWeek,
   format,
@@ -10,14 +11,23 @@ import {
   startOfMonth,
   startOfWeek,
 } from "date-fns";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { requireOnboarded } from "@/lib/auth/context";
 import { listTradesForRange } from "@/lib/trades/queries";
 import { computeDailySummaries } from "@/lib/analytics/metrics";
 import { formatPnl, pnlToneClass } from "@/lib/format";
 import { Button } from "@/components/ui/button";
+import { WeekendToggle } from "@/components/calendar/weekend-toggle";
 
 export const metadata = { title: "Calendar" };
+
+type View = "week" | "month" | "year";
+const VIEWS: { key: View; label: string }[] = [
+  { key: "week", label: "Week" },
+  { key: "month", label: "Month" },
+  { key: "year", label: "Year" },
+];
 
 function weekStartIndex(pref: string): 0 | 1 | 6 {
   if (pref === "sunday") return 0;
@@ -25,10 +35,17 @@ function weekStartIndex(pref: string): 0 | 1 | 6 {
   return 1;
 }
 
+function dayCellClasses(netPnl: number, tradeCount: number, open: boolean) {
+  if (tradeCount === 0 || (open && netPnl === 0)) return "";
+  if (netPnl > 0) return "bg-emerald-500/10";
+  if (netPnl < 0) return "bg-red-500/10";
+  return "bg-muted";
+}
+
 export default async function CalendarPage({
   searchParams,
 }: {
-  searchParams: Promise<{ month?: string }>;
+  searchParams: Promise<{ view?: string; anchor?: string; month?: string }>;
 }) {
   const params = await searchParams;
   const ctx = await requireOnboarded();
@@ -38,164 +55,334 @@ export default async function CalendarPage({
   const showWeekends = ctx.preferences.show_weekends;
   const weekStartsOn = weekStartIndex(ctx.preferences.week_starts_on);
 
-  const now = TZDate.tz(tz);
-  const monthAnchor =
-    params.month && /^\d{4}-\d{2}$/.test(params.month)
-      ? new TZDate(`${params.month}-01T00:00:00`, tz)
-      : now;
+  const view: View = (["week", "month", "year"] as string[]).includes(
+    params.view ?? ""
+  )
+    ? (params.view as View)
+    : "month";
 
-  const gridStart = startOfWeek(startOfMonth(monthAnchor), { weekStartsOn });
-  const gridEnd = endOfWeek(endOfMonth(monthAnchor), { weekStartsOn });
+  const now = TZDate.tz(tz);
+  const todayKey = format(now, "yyyy-MM-dd");
+  // Old bookmarks may still use ?month=YYYY-MM.
+  const anchorParam = params.anchor ?? params.month;
+
+  // ---------- resolve the anchor per view ----------
+  let anchorDate = now;
+  if (anchorParam) {
+    if (view === "month" && /^\d{4}-\d{2}$/.test(anchorParam)) {
+      anchorDate = new TZDate(`${anchorParam}-01T00:00:00`, tz);
+    } else if (view === "week" && /^\d{4}-\d{2}-\d{2}$/.test(anchorParam)) {
+      anchorDate = new TZDate(`${anchorParam}T00:00:00`, tz);
+    } else if (view === "year" && /^\d{4}$/.test(anchorParam)) {
+      anchorDate = new TZDate(`${anchorParam}-01-01T00:00:00`, tz);
+    }
+  }
+
+  // ---------- compute range + nav anchors ----------
+  let rangeStart: Date;
+  let rangeEnd: Date;
+  let prevAnchor: string;
+  let nextAnchor: string;
+  let title: string;
+
+  if (view === "week") {
+    rangeStart = startOfWeek(anchorDate, { weekStartsOn });
+    rangeEnd = endOfWeek(anchorDate, { weekStartsOn });
+    prevAnchor = format(addDays(anchorDate, -7), "yyyy-MM-dd");
+    nextAnchor = format(addDays(anchorDate, 7), "yyyy-MM-dd");
+    title = `${format(rangeStart, "MMM d")} – ${format(rangeEnd, "MMM d, yyyy")}`;
+  } else if (view === "year") {
+    rangeStart = new TZDate(`${format(anchorDate, "yyyy")}-01-01T00:00:00`, tz);
+    rangeEnd = new TZDate(`${format(anchorDate, "yyyy")}-12-31T00:00:00`, tz);
+    prevAnchor = format(addYears(anchorDate, -1), "yyyy");
+    nextAnchor = format(addYears(anchorDate, 1), "yyyy");
+    title = format(anchorDate, "yyyy");
+  } else {
+    rangeStart = startOfWeek(startOfMonth(anchorDate), { weekStartsOn });
+    rangeEnd = endOfWeek(endOfMonth(anchorDate), { weekStartsOn });
+    prevAnchor = format(addMonths(anchorDate, -1), "yyyy-MM");
+    nextAnchor = format(addMonths(anchorDate, 1), "yyyy-MM");
+    title = format(anchorDate, "MMMM yyyy");
+  }
 
   const trades = await listTradesForRange(
-    format(gridStart, "yyyy-MM-dd"),
-    format(gridEnd, "yyyy-MM-dd")
+    format(rangeStart, "yyyy-MM-dd"),
+    format(rangeEnd, "yyyy-MM-dd")
   );
   const days = computeDailySummaries(trades);
 
-  const cells: Date[] = [];
-  for (let d = gridStart; d <= gridEnd; d = addDays(d, 1)) {
-    const dow = d.getDay();
-    if (!showWeekends && (dow === 0 || dow === 6)) continue;
-    cells.push(d);
-  }
-
-  const columns = showWeekends ? 7 : 5;
-  const headers = cells.slice(0, columns).map((d) => format(d, "EEE"));
-  const todayKey = format(now, "yyyy-MM-dd");
-  const prevMonth = format(addMonths(monthAnchor, -1), "yyyy-MM");
-  const nextMonth = format(addMonths(monthAnchor, 1), "yyyy-MM");
-
-  // Month totals from visible month days only.
-  let monthPnl = 0;
-  let monthTrades = 0;
+  // ---------- period totals ----------
+  const periodPrefix =
+    view === "month"
+      ? format(anchorDate, "yyyy-MM")
+      : view === "year"
+        ? format(anchorDate, "yyyy")
+        : null;
+  let periodPnl = 0;
+  let periodTrades = 0;
   for (const [key, day] of days) {
-    if (key.startsWith(format(monthAnchor, "yyyy-MM"))) {
-      monthPnl += day.netPnl;
-      monthTrades += day.tradeCount;
+    if (periodPrefix && !key.startsWith(periodPrefix)) continue;
+    periodPnl += day.netPnl;
+    periodTrades += day.tradeCount;
+  }
+  periodPnl = Math.round(periodPnl * 100) / 100;
+
+  // ---------- day cells (week + month) ----------
+  const cells: Date[] = [];
+  if (view !== "year") {
+    for (let d = rangeStart; d <= rangeEnd; d = addDays(d, 1)) {
+      const dow = d.getDay();
+      if (!showWeekends && (dow === 0 || dow === 6)) continue;
+      cells.push(d);
     }
   }
-  monthPnl = Math.round(monthPnl * 100) / 100;
+  const columns = showWeekends ? 7 : 5;
+
+  // ---------- months (year view) ----------
+  const months =
+    view === "year"
+      ? Array.from({ length: 12 }, (_, i) => {
+          const prefix = `${format(anchorDate, "yyyy")}-${String(i + 1).padStart(2, "0")}`;
+          let netPnl = 0;
+          let tradeCount = 0;
+          for (const [key, day] of days) {
+            if (!key.startsWith(prefix)) continue;
+            netPnl += day.netPnl;
+            tradeCount += day.tradeCount;
+          }
+          return {
+            prefix,
+            label: format(
+              new TZDate(`${prefix}-01T00:00:00`, tz),
+              "MMMM"
+            ),
+            netPnl: Math.round(netPnl * 100) / 100,
+            tradeCount,
+          };
+        })
+      : [];
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">
-            {format(monthAnchor, "MMMM yyyy")}
-          </h1>
-          <p className={`text-sm tabular-nums ${pnlToneClass(monthPnl)}`}>
-            {monthTrades > 0
-              ? `${formatPnl(monthPnl, currency, locale)} · ${monthTrades} trades`
-              : "No trades this month"}
+          <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
+          <p className={`text-sm tabular-nums ${pnlToneClass(periodPnl)}`}>
+            {periodTrades > 0
+              ? `${formatPnl(periodPnl, currency, locale)} · ${periodTrades} trade${periodTrades === 1 ? "" : "s"}`
+              : `No trades this ${view}`}
           </p>
         </div>
-        <div className="flex gap-1">
-          <Button asChild variant="outline" size="sm">
+        <div className="flex items-center gap-1">
+          <Button asChild variant="outline" size="icon" className="size-9 lg:size-8">
             <Link
-              href={`/app/calendar?month=${prevMonth}`}
-              aria-label="Previous month"
+              href={`/app/calendar?view=${view}&anchor=${prevAnchor}`}
+              aria-label={`Previous ${view}`}
             >
-              ←
+              <ChevronLeft className="size-4" aria-hidden />
             </Link>
           </Button>
-          <Button asChild variant="outline" size="sm">
-            <Link href="/app/calendar">Today</Link>
+          <Button asChild variant="outline" size="sm" className="h-9 lg:h-8">
+            <Link href={`/app/calendar?view=${view}`}>Today</Link>
           </Button>
-          <Button asChild variant="outline" size="sm">
+          <Button asChild variant="outline" size="icon" className="size-9 lg:size-8">
             <Link
-              href={`/app/calendar?month=${nextMonth}`}
-              aria-label="Next month"
+              href={`/app/calendar?view=${view}&anchor=${nextAnchor}`}
+              aria-label={`Next ${view}`}
             >
-              →
+              <ChevronRight className="size-4" aria-hidden />
             </Link>
           </Button>
         </div>
       </div>
 
-      <div
-        className="grid gap-1"
-        style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
-      >
-        {headers.map((h) => (
-          <div
-            key={h}
-            className="pb-1 text-center text-xs font-medium text-muted-foreground"
-          >
-            {h}
-          </div>
-        ))}
-        {cells.map((date) => {
-          const key = format(date, "yyyy-MM-dd");
-          const inMonth = isSameMonth(date, monthAnchor);
-          const day = days.get(key);
-          const isToday = key === todayKey;
-
-          let stateLabel = "No trades";
-          let tone = "";
-          if (day && day.tradeCount > 0) {
-            if (day.hasOpenTrades && day.netPnl === 0) {
-              stateLabel = "Open";
-              tone = "text-muted-foreground";
-            } else if (day.netPnl > 0) {
-              stateLabel = "Profit";
-              tone = pnlToneClass(1);
-            } else if (day.netPnl < 0) {
-              stateLabel = "Loss";
-              tone = pnlToneClass(-1);
-            } else {
-              stateLabel = "Breakeven";
-              tone = "text-muted-foreground";
-            }
-          }
-
-          return (
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex gap-1 rounded-lg bg-muted p-1" role="tablist">
+          {VIEWS.map((v) => (
             <Link
-              key={key}
-              href={`/app/day/${key}`}
-              aria-label={`${format(date, "MMMM d")}: ${stateLabel}${day ? `, ${day.tradeCount} trades` : ""}`}
-              className={`flex min-h-16 flex-col rounded-lg border p-1.5 text-left transition-colors hover:bg-accent lg:min-h-24 lg:p-2 ${
-                inMonth ? "" : "opacity-40"
-              } ${isToday ? "border-primary" : ""} ${
-                day && day.tradeCount > 0
-                  ? day.netPnl > 0
-                    ? "bg-emerald-500/10"
-                    : day.netPnl < 0
-                      ? "bg-red-500/10"
-                      : "bg-muted"
-                  : ""
+              key={v.key}
+              role="tab"
+              aria-selected={v.key === view}
+              href={`/app/calendar?view=${v.key}`}
+              className={`rounded-md px-4 py-1.5 text-center text-sm font-medium transition-colors ${
+                v.key === view
+                  ? "bg-background shadow-sm"
+                  : "text-muted-foreground hover:text-foreground"
               }`}
             >
-              <span className="text-xs font-medium">{format(date, "d")}</span>
-              {day && day.tradeCount > 0 ? (
-                <span className="mt-auto">
-                  <span
-                    className={`block truncate text-[11px] font-semibold tabular-nums lg:text-sm ${tone}`}
-                  >
-                    {day.hasOpenTrades && day.netPnl === 0
-                      ? "open"
-                      : formatPnl(day.netPnl, currency, locale).replace(
-                          /\.\d+$/,
-                          ""
-                        )}
-                  </span>
-                  <span className="block text-[10px] text-muted-foreground">
-                    {day.tradeCount}t
-                  </span>
-                </span>
-              ) : null}
+              {v.label}
             </Link>
-          );
-        })}
+          ))}
+        </div>
+        {view !== "year" ? <WeekendToggle show={showWeekends} /> : null}
       </div>
 
-      <p className="text-xs text-muted-foreground">
-        Weekends are {showWeekends ? "shown" : "hidden"} — change this in{" "}
-        <Link href="/app/settings/preferences" className="underline underline-offset-4">
-          Settings
-        </Link>
-        .
-      </p>
+      {view === "year" ? (
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 lg:gap-3">
+          {months.map((month) => (
+            <Link
+              key={month.prefix}
+              href={`/app/calendar?view=month&anchor=${month.prefix}`}
+              className={`flex min-h-24 flex-col rounded-xl border p-3 transition-colors hover:bg-accent active:bg-accent ${dayCellClasses(month.netPnl, month.tradeCount, false)}`}
+            >
+              <span className="text-sm font-medium">{month.label}</span>
+              {month.tradeCount > 0 ? (
+                <span className="mt-auto">
+                  <span
+                    className={`block font-semibold tabular-nums ${pnlToneClass(month.netPnl)}`}
+                  >
+                    {formatPnl(month.netPnl, currency, locale)}
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    {month.tradeCount} trade{month.tradeCount === 1 ? "" : "s"}
+                  </span>
+                </span>
+              ) : (
+                <span className="mt-auto text-xs text-muted-foreground">
+                  No trades
+                </span>
+              )}
+            </Link>
+          ))}
+        </div>
+      ) : (
+        <div
+          className={`grid gap-1 lg:gap-1.5 ${view === "week" ? "hidden lg:grid" : ""}`}
+          style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
+        >
+          {cells.slice(0, columns).map((d) => (
+            <div
+              key={`h-${format(d, "EEE")}`}
+              className="pb-1 text-center text-xs font-medium text-muted-foreground"
+            >
+              {format(d, "EEE")}
+            </div>
+          ))}
+          {cells.map((date) => {
+            const key = format(date, "yyyy-MM-dd");
+            const inPeriod =
+              view === "week" ? true : isSameMonth(date, anchorDate);
+            const day = days.get(key);
+            const isToday = key === todayKey;
+            const hasTrades = Boolean(day && day.tradeCount > 0);
+            const openOnly = Boolean(day?.hasOpenTrades && day.netPnl === 0);
+
+            let stateLabel = "No trades";
+            let tone = "";
+            if (day && hasTrades) {
+              if (openOnly) {
+                stateLabel = "Open";
+                tone = "text-muted-foreground";
+              } else if (day.netPnl > 0) {
+                stateLabel = "Profit";
+                tone = pnlToneClass(1);
+              } else if (day.netPnl < 0) {
+                stateLabel = "Loss";
+                tone = pnlToneClass(-1);
+              } else {
+                stateLabel = "Breakeven";
+                tone = "text-muted-foreground";
+              }
+            }
+
+            return (
+              <Link
+                key={key}
+                href={`/app/day/${key}`}
+                aria-label={`${format(date, "MMMM d")}: ${stateLabel}${day ? `, ${day.tradeCount} trades` : ""}`}
+                className={`flex flex-col rounded-lg border p-1.5 text-left transition-colors hover:bg-accent active:bg-accent ${
+                  view === "week"
+                    ? "min-h-28 lg:min-h-40 lg:p-3"
+                    : "min-h-16 lg:min-h-24 lg:p-2"
+                } ${inPeriod ? "" : "opacity-40"} ${isToday ? "border-primary" : ""} ${
+                  day ? dayCellClasses(day.netPnl, day.tradeCount, openOnly) : ""
+                }`}
+              >
+                <span className="text-xs font-medium">
+                  {view === "week" ? format(date, "d MMM") : format(date, "d")}
+                </span>
+                {day && hasTrades ? (
+                  <span className="mt-auto">
+                    <span
+                      className={`block truncate font-semibold tabular-nums ${
+                        view === "week"
+                          ? "text-sm lg:text-base"
+                          : "text-[11px] lg:text-sm"
+                      } ${tone}`}
+                    >
+                      {openOnly
+                        ? "open"
+                        : formatPnl(day.netPnl, currency, locale).replace(
+                            /\.\d+$/,
+                            ""
+                          )}
+                    </span>
+                    <span
+                      className={`block text-muted-foreground ${
+                        view === "week" ? "text-xs" : "text-[10px]"
+                      }`}
+                    >
+                      {view === "week"
+                        ? `${day.tradeCount} trade${day.tradeCount === 1 ? "" : "s"}`
+                        : `${day.tradeCount}t`}
+                    </span>
+                  </span>
+                ) : null}
+              </Link>
+            );
+          })}
+        </div>
+      )}
+
+      {view === "week" ? (
+        <ul className="divide-y rounded-xl border lg:hidden">
+          {cells.map((date) => {
+            const key = format(date, "yyyy-MM-dd");
+            const day = days.get(key);
+            const isToday = key === todayKey;
+            const hasTrades = Boolean(day && day.tradeCount > 0);
+            const openOnly = Boolean(day?.hasOpenTrades && day.netPnl === 0);
+            return (
+              <li key={key}>
+                <Link
+                  href={`/app/day/${key}`}
+                  className={`flex items-center gap-3 p-4 transition-colors hover:bg-accent active:bg-accent ${
+                    day ? dayCellClasses(day.netPnl, day.tradeCount, openOnly) : ""
+                  }`}
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="font-medium">
+                      {format(date, "EEEE")}
+                      {isToday ? (
+                        <span className="ml-2 text-xs font-normal text-muted-foreground">
+                          Today
+                        </span>
+                      ) : null}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {format(date, "MMM d")}
+                      {hasTrades && day
+                        ? ` · ${day.tradeCount} trade${day.tradeCount === 1 ? "" : "s"}`
+                        : ""}
+                    </p>
+                  </div>
+                  <span
+                    className={`shrink-0 font-semibold tabular-nums ${
+                      hasTrades && day ? pnlToneClass(day.netPnl) : "text-muted-foreground"
+                    }`}
+                  >
+                    {openOnly
+                      ? "open"
+                      : hasTrades && day
+                        ? formatPnl(day.netPnl, currency, locale)
+                        : "—"}
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
     </div>
   );
 }

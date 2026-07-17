@@ -30,7 +30,9 @@ const preferencesSchema = z.object({
     .length(3, "Use a 3-letter currency code")
     .transform((c) => c.toUpperCase()),
   weekStartsOn: z.enum(["monday", "sunday", "saturday"]),
-  showWeekends: z.boolean(),
+  // Only present on forms that render the weekend switch (onboarding);
+  // the settings form omits it — the calendar page owns that toggle now.
+  showWeekends: z.boolean().optional(),
 })
 
 function parsePreferencesForm(formData: FormData) {
@@ -39,7 +41,12 @@ function parsePreferencesForm(formData: FormData) {
     timezone: formData.get("timezone"),
     defaultCurrency: formData.get("defaultCurrency"),
     weekStartsOn: formData.get("weekStartsOn"),
-    showWeekends: formData.get("showWeekends") === "on",
+    // Unchecked switches submit nothing, so presence of the marker field
+    // distinguishes "off" from "not on this form".
+    showWeekends:
+      formData.get("weekendFieldPresent") === "1"
+        ? formData.get("showWeekends") === "on"
+        : undefined,
   })
 }
 
@@ -65,7 +72,9 @@ async function savePreferences(
         timezone: parsed.data.timezone,
         default_currency: parsed.data.defaultCurrency,
         week_starts_on: parsed.data.weekStartsOn,
-        show_weekends: parsed.data.showWeekends,
+        ...(parsed.data.showWeekends !== undefined
+          ? { show_weekends: parsed.data.showWeekends }
+          : {}),
       })
       .eq("user_id", ctx.userId),
   ])
@@ -120,4 +129,21 @@ export async function updatePreferences(
   if (result.error) return { error: result.error }
   revalidatePath("/app", "layout")
   return { error: null, saved: true }
+}
+
+/** Calendar-page weekend toggle. */
+export async function setShowWeekends(
+  show: boolean
+): Promise<{ error: string | null }> {
+  const ctx = await getUserContext()
+  const supabase = await createClient()
+
+  const { error } = await supabase
+    .from("user_preferences")
+    .update({ show_weekends: show })
+    .eq("user_id", ctx.userId)
+  if (error) return { error: "Could not update the weekend setting." }
+
+  revalidatePath("/app", "layout")
+  return { error: null }
 }
