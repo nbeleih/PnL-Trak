@@ -42,6 +42,25 @@ function dayCellClasses(netPnl: number, tradeCount: number, open: boolean) {
   return "bg-muted";
 }
 
+function heatCellClass(
+  state: "profit" | "loss" | "breakeven" | "open" | "none",
+  inMonth: boolean
+) {
+  if (!inMonth) return "bg-transparent";
+  switch (state) {
+    case "profit":
+      return "bg-emerald-500";
+    case "loss":
+      return "bg-red-500";
+    case "breakeven":
+      return "bg-muted-foreground/50";
+    case "open":
+      return "bg-amber-400/70";
+    default:
+      return "bg-muted";
+  }
+}
+
 export default async function CalendarPage({
   searchParams,
 }: {
@@ -139,25 +158,46 @@ export default async function CalendarPage({
   const columns = showWeekends ? 7 : 5;
 
   // ---------- months (year view) ----------
+  // Each month card shows a mini heatmap: one small square per calendar
+  // day, week-aligned, coloured by that day's result.
+  type HeatCell = {
+    inMonth: boolean;
+    state: "profit" | "loss" | "breakeven" | "open" | "none";
+  };
   const months =
     view === "year"
       ? Array.from({ length: 12 }, (_, i) => {
           const prefix = `${format(anchorDate, "yyyy")}-${String(i + 1).padStart(2, "0")}`;
+          const monthStart = new TZDate(`${prefix}-01T00:00:00`, tz);
+          const monthEnd = endOfMonth(monthStart);
+          const gridStart = startOfWeek(monthStart, { weekStartsOn });
+          const gridEnd = endOfWeek(monthEnd, { weekStartsOn });
+
           let netPnl = 0;
           let tradeCount = 0;
-          for (const [key, day] of days) {
-            if (!key.startsWith(prefix)) continue;
-            netPnl += day.netPnl;
-            tradeCount += day.tradeCount;
+          const cells: HeatCell[] = [];
+          for (let d = gridStart; d <= gridEnd; d = addDays(d, 1)) {
+            const key = format(d, "yyyy-MM-dd");
+            const inMonth = key.startsWith(prefix);
+            const day = days.get(key);
+            let state: HeatCell["state"] = "none";
+            if (inMonth && day && day.tradeCount > 0) {
+              netPnl += day.netPnl;
+              tradeCount += day.tradeCount;
+              if (day.hasOpenTrades && day.netPnl === 0) state = "open";
+              else if (day.netPnl > 0) state = "profit";
+              else if (day.netPnl < 0) state = "loss";
+              else state = "breakeven";
+            }
+            cells.push({ inMonth, state });
           }
+
           return {
             prefix,
-            label: format(
-              new TZDate(`${prefix}-01T00:00:00`, tz),
-              "MMMM"
-            ),
+            label: format(monthStart, "MMM"),
             netPnl: Math.round(netPnl * 100) / 100,
             tradeCount,
+            cells,
           };
         })
       : [];
@@ -218,30 +258,40 @@ export default async function CalendarPage({
       </div>
 
       {view === "year" ? (
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 lg:gap-3">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {months.map((month) => (
             <Link
               key={month.prefix}
               href={`/app/calendar?view=month&anchor=${month.prefix}`}
-              className={`flex min-h-24 flex-col rounded-xl border p-3 transition-colors hover:bg-accent active:bg-accent ${dayCellClasses(month.netPnl, month.tradeCount, false)}`}
+              aria-label={`${month.label}: ${
+                month.tradeCount > 0
+                  ? `${formatPnl(month.netPnl, currency, locale)}, ${month.tradeCount} trades`
+                  : "no trades"
+              }`}
+              className="flex flex-col gap-3 rounded-2xl border bg-card p-3 transition-colors hover:bg-accent active:bg-accent"
             >
-              <span className="text-sm font-medium">{month.label}</span>
-              {month.tradeCount > 0 ? (
-                <span className="mt-auto">
+              <span className="text-center text-sm font-semibold">
+                {month.label}
+              </span>
+              <div className="grid grid-cols-7 gap-[3px]" aria-hidden>
+                {month.cells.map((cell, index) => (
                   <span
-                    className={`block font-semibold tabular-nums ${pnlToneClass(month.netPnl)}`}
-                  >
-                    {formatPnl(month.netPnl, currency, locale)}
-                  </span>
-                  <span className="text-xs text-muted-foreground">
-                    {month.tradeCount} trade{month.tradeCount === 1 ? "" : "s"}
-                  </span>
-                </span>
-              ) : (
-                <span className="mt-auto text-xs text-muted-foreground">
-                  No trades
-                </span>
-              )}
+                    key={index}
+                    className={`aspect-square rounded-[3px] ${heatCellClass(cell.state, cell.inMonth)}`}
+                  />
+                ))}
+              </div>
+              <span
+                className={`mt-auto text-center text-sm font-semibold tabular-nums ${
+                  month.tradeCount > 0
+                    ? pnlToneClass(month.netPnl)
+                    : "text-muted-foreground"
+                }`}
+              >
+                {month.tradeCount > 0
+                  ? formatPnl(month.netPnl, currency, locale)
+                  : "—"}
+              </span>
             </Link>
           ))}
         </div>
