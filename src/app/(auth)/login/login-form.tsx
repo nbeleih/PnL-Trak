@@ -5,14 +5,8 @@ import { useSearchParams } from "next/navigation";
 import { useActionState } from "react";
 
 import { login, type AuthState } from "@/lib/auth/actions";
+import { GoogleButton } from "@/components/auth/google-button";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
@@ -20,69 +14,87 @@ const initialState: AuthState = { error: null };
 
 export function LoginForm() {
   const searchParams = useSearchParams();
+  const next = searchParams.get("next") ?? undefined;
+  const oauthFailed = searchParams.get("error") === "oauth";
   const [state, formAction, pending] = useActionState(login, initialState);
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Sign in</CardTitle>
-        <CardDescription>Welcome back to your journal.</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <form action={formAction} className="space-y-4">
-          <input
-            type="hidden"
-            name="next"
-            value={searchParams.get("next") ?? ""}
+    <div className="space-y-6">
+      <div className="space-y-1.5">
+        <h1 className="text-2xl font-semibold tracking-tight">Welcome back</h1>
+        <p className="text-sm text-muted-foreground">
+          Sign in to your trading journal.
+        </p>
+      </div>
+
+      {oauthFailed ? (
+        <p role="alert" className="text-sm text-destructive">
+          Google sign-in didn&apos;t complete. Please try again.
+        </p>
+      ) : null}
+
+      <GoogleButton next={next} />
+
+      <div className="flex items-center gap-3">
+        <span className="h-px flex-1 bg-border" />
+        <span className="text-xs text-muted-foreground">
+          or continue with email
+        </span>
+        <span className="h-px flex-1 bg-border" />
+      </div>
+
+      <form action={formAction} className="space-y-4">
+        <input type="hidden" name="next" value={next ?? ""} />
+        <div className="space-y-2">
+          <Label htmlFor="email">Email</Label>
+          <Input
+            id="email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            required
+            placeholder="you@example.com"
+            className="h-11"
           />
-          <div className="space-y-2">
-            <Label htmlFor="email">Email</Label>
-            <Input
-              id="email"
-              name="email"
-              type="email"
-              autoComplete="email"
-              required
-              placeholder="you@example.com"
-            />
-          </div>
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <Label htmlFor="password">Password</Label>
-              <Link
-                href="/forgot-password"
-                className="text-xs text-muted-foreground underline-offset-4 hover:underline"
-              >
-                Forgot password?
-              </Link>
-            </div>
-            <Input
-              id="password"
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              required
-            />
-          </div>
-          {state.error ? (
-            <p role="alert" className="text-sm text-destructive">
-              {state.error}
-            </p>
-          ) : null}
-          <Button type="submit" className="w-full" disabled={pending}>
-            {pending ? "Signing in…" : "Sign in"}
-          </Button>
-          <p className="text-center text-sm text-muted-foreground">
-            No account yet?{" "}
+        </div>
+        <div className="space-y-2">
+          <div className="flex items-center justify-between">
+            <Label htmlFor="password">Password</Label>
             <Link
-              href="/signup"
-              className="text-foreground underline-offset-4 hover:underline"
+              href="/forgot-password"
+              className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
             >
-              Sign up
+              Forgot password?
             </Link>
+          </div>
+          <Input
+            id="password"
+            name="password"
+            type="password"
+            autoComplete="current-password"
+            required
+            className="h-11"
+          />
+        </div>
+        {state.error ? (
+          <p role="alert" className="text-sm text-destructive">
+            {state.error}
           </p>
-        </form>
-      </CardContent>
-    </Card>
+        ) : null}
+        <Button type="submit" size="lg" className="w-full" disabled={pending}>
+          {pending ? "Signing in…" : "Sign in"}
+        </Button>
+      </form>
+
+      <p className="text-center text-sm text-muted-foreground">
+        New to PnL Trak?{" "}
+        <Link
+          href="/signup"
+          className="font-medium text-foreground underline-offset-4 hover:underline"
+        >
+          Create an account
+        </Link>
+      </p>
+    </div>
   );
 }
