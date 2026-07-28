@@ -12,6 +12,7 @@ import { loadUserContext, type UserContext } from "@/lib/auth/context"
 import type { Json } from "@/lib/database.types"
 import { createClient } from "@/lib/supabase/server"
 import { resolveChatModel } from "@/lib/ai/providers"
+import { describeProviderError } from "@/lib/ai/errors"
 import { buildAnalystTools } from "@/lib/ai/tools"
 
 export const maxDuration = 60
@@ -244,7 +245,8 @@ export async function POST(request: Request) {
 
   return result.toUIMessageStreamResponse({
     headers: { "x-conversation-id": conversationId },
-    onError: () =>
-      "The AI provider returned an error. Check your key in Settings → AI integrations and try again.",
+    // Same classifier as the connection test, so running out of credit
+    // mid-conversation says so instead of pointing at the key.
+    onError: (error) => describeProviderError(error, resolved.provider),
   })
 }

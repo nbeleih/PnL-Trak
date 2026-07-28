@@ -82,7 +82,9 @@ function ProviderCard({
   function run(action: () => Promise<IntegrationActionState>) {
     startTransition(async () => {
       const result = await action();
-      if (result.error) toast.error(result.error);
+      // Provider errors tell the user where to go to fix it, so give them
+      // longer than the default to read it before the toast dismisses.
+      if (result.error) toast.error(result.error, { duration: 10000 });
       else if (result.ok) toast.success(result.ok);
     });
   }
