@@ -6,6 +6,7 @@ import { z } from "zod"
 
 import { getUserContext } from "@/lib/auth/context"
 import { createClient } from "@/lib/supabase/server"
+import { isKnownSymbol, resolveUserSymbols } from "@/lib/trades/symbols"
 
 export type SettingsState = { error: string | null; saved?: boolean }
 
@@ -33,6 +34,12 @@ const preferencesSchema = z.object({
   // Only present on forms that render the weekend switch (onboarding);
   // the settings form omits it — the calendar page owns that toggle now.
   showWeekends: z.boolean().optional(),
+  // Same marker pattern: absent means "this form didn't render the picker",
+  // so the stored list is left as-is rather than cleared.
+  symbols: z
+    .array(z.string())
+    .transform((values) => values.filter(isKnownSymbol))
+    .optional(),
 })
 
 function parsePreferencesForm(formData: FormData) {
@@ -46,6 +53,10 @@ function parsePreferencesForm(formData: FormData) {
     showWeekends:
       formData.get("weekendFieldPresent") === "1"
         ? formData.get("showWeekends") === "on"
+        : undefined,
+    symbols:
+      formData.get("symbolFieldPresent") === "1"
+        ? formData.getAll("symbols").filter((v) => typeof v === "string")
         : undefined,
   })
 }
@@ -74,6 +85,11 @@ async function savePreferences(
         week_starts_on: parsed.data.weekStartsOn,
         ...(parsed.data.showWeekends !== undefined
           ? { show_weekends: parsed.data.showWeekends }
+          : {}),
+        // Deselecting everything falls back to the defaults rather than
+        // leaving the user with an empty symbol dropdown.
+        ...(parsed.data.symbols !== undefined
+          ? { symbols: resolveUserSymbols(parsed.data.symbols) }
           : {}),
       })
       .eq("user_id", ctx.userId),

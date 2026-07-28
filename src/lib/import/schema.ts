@@ -1,9 +1,9 @@
 import { z } from "zod"
 
 import {
+  symbolSchema,
   tradeDirectionValues,
   tradeOutcomeValues,
-  tradeSymbolValues,
 } from "@/lib/trades/schema"
 
 /**
@@ -18,77 +18,91 @@ const dateString = z
   .regex(/^\d{4}-\d{2}-\d{2}$/)
   .nullable()
 
-export const parsedRecordSchema = z.object({
-  sourceTextFragment: z
-    .string()
-    .max(500)
-    .describe("The exact snippet of the user's text this trade came from"),
-  tradeDate: dateString.describe(
-    "Resolved calendar date YYYY-MM-DD in the user's timezone; null if unresolvable"
-  ),
-  entryTime: z
-    .string()
-    .regex(/^\d{2}:\d{2}$/)
-    .nullable()
-    .describe("HH:mm 24h, only when explicitly stated"),
-  exitTime: z
-    .string()
-    .regex(/^\d{2}:\d{2}$/)
-    .nullable(),
-  symbol: z
-    .enum(tradeSymbolValues)
-    .nullable()
-    .describe("Null when the instrument is missing or not in the allowed list"),
-  direction: z.enum(tradeDirectionValues).nullable(),
-  outcome: z.enum(tradeOutcomeValues).nullable(),
-  pnlAmount: z
-    .number()
-    .nullable()
-    .describe(
-      "SIGNED net P&L: losses negative ('lost $70' -> -70), profits positive"
+/**
+ * Built per-user rather than as a module constant: the symbol field is an
+ * enum of exactly the instruments that user picked in Preferences, so the
+ * model is steered to tickers they actually trade instead of the whole
+ * catalog. `symbols` must be non-empty — resolveUserSymbols guarantees it.
+ */
+export function makeParsedRecordSchema(symbols: string[]) {
+  return z.object({
+    sourceTextFragment: z
+      .string()
+      .max(500)
+      .describe("The exact snippet of the user's text this trade came from"),
+    tradeDate: dateString.describe(
+      "Resolved calendar date YYYY-MM-DD in the user's timezone; null if unresolvable"
     ),
-  setupNames: z.array(z.string().max(80)).max(5),
-  strategyName: z.string().max(80).nullable(),
-  notes: z.string().max(5000).nullable(),
-  tags: z.array(z.string().max(40)).max(10),
-  confidence: z.number().min(0).max(1),
-  fieldConfidence: z
-    .array(
-      z.object({
-        field: z.string().max(40),
-        confidence: z.number().min(0).max(1),
-      })
-    )
-    .max(15)
-    .describe("Per-field confidence for fields that were not explicit"),
-  inferredFields: z
-    .array(z.string().max(40))
-    .max(15)
-    .describe("Fields you guessed rather than read directly"),
-  warnings: z
-    .array(z.string().max(300))
-    .max(10)
-    .describe(
-      "Possible corrections and ambiguities, e.g. \"interpreted 'loan' as 'long'\""
-    ),
-})
+    entryTime: z
+      .string()
+      .regex(/^\d{2}:\d{2}$/)
+      .nullable()
+      .describe("HH:mm 24h, only when explicitly stated"),
+    exitTime: z
+      .string()
+      .regex(/^\d{2}:\d{2}$/)
+      .nullable(),
+    symbol: z
+      .enum(symbols as [string, ...string[]])
+      .nullable()
+      .describe(
+        "Null when the instrument is missing or not in the allowed list"
+      ),
+    direction: z.enum(tradeDirectionValues).nullable(),
+    outcome: z.enum(tradeOutcomeValues).nullable(),
+    pnlAmount: z
+      .number()
+      .nullable()
+      .describe(
+        "SIGNED net P&L: losses negative ('lost $70' -> -70), profits positive"
+      ),
+    setupNames: z.array(z.string().max(80)).max(5),
+    strategyName: z.string().max(80).nullable(),
+    notes: z.string().max(5000).nullable(),
+    tags: z.array(z.string().max(40)).max(10),
+    confidence: z.number().min(0).max(1),
+    fieldConfidence: z
+      .array(
+        z.object({
+          field: z.string().max(40),
+          confidence: z.number().min(0).max(1),
+        })
+      )
+      .max(15)
+      .describe("Per-field confidence for fields that were not explicit"),
+    inferredFields: z
+      .array(z.string().max(40))
+      .max(15)
+      .describe("Fields you guessed rather than read directly"),
+    warnings: z
+      .array(z.string().max(300))
+      .max(10)
+      .describe(
+        "Possible corrections and ambiguities, e.g. \"interpreted 'loan' as 'long'\""
+      ),
+  })
+}
 
-export const parsedImportSchema = z.object({
-  detectedTimezone: z.string().max(60).nullable(),
-  records: z.array(parsedRecordSchema).max(20),
-  unresolvedQuestions: z.array(z.string().max(300)).max(10),
-  warnings: z.array(z.string().max(300)).max(10),
-})
+export function makeParsedImportSchema(symbols: string[]) {
+  return z.object({
+    detectedTimezone: z.string().max(60).nullable(),
+    records: z.array(makeParsedRecordSchema(symbols)).max(20),
+    unresolvedQuestions: z.array(z.string().max(300)).max(10),
+    warnings: z.array(z.string().max(300)).max(10),
+  })
+}
 
-export type ParsedRecord = z.infer<typeof parsedRecordSchema>
-export type ParsedImport = z.infer<typeof parsedImportSchema>
+export type ParsedRecord = z.infer<ReturnType<typeof makeParsedRecordSchema>>
+export type ParsedImport = z.infer<ReturnType<typeof makeParsedImportSchema>>
 
 /** What the review screen edits and the confirm action validates. */
 export const confirmRecordSchema = z.object({
   recordId: z.uuid(),
   include: z.boolean(),
   tradeDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Every trade needs a date"),
-  symbol: z.enum(tradeSymbolValues, { error: "Choose a symbol" }),
+  // The catalog, not the user's picks: a review screen opened before the
+  // user narrowed their list must still be confirmable.
+  symbol: symbolSchema,
   direction: z.enum(tradeDirectionValues),
   outcome: z.enum(tradeOutcomeValues),
   netPnl: z.number().finite(),

@@ -6,6 +6,7 @@ import { formatPnl, pnlToneClass } from "@/lib/format";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { TradeFiltersBar } from "@/components/trades/trade-filters";
+import { resolveUserSymbols } from "@/lib/trades/symbols";
 
 export const metadata = { title: "Trades" };
 
@@ -67,6 +68,7 @@ export default async function TradesPage({
           direction: params.direction ?? "all",
           outcome: params.outcome ?? "all",
         }}
+        symbols={resolveUserSymbols(ctx.preferences.symbols)}
       />
 
       {trades.length === 0 ? (

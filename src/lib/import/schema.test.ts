@@ -3,8 +3,18 @@ import { describe, expect, it } from "vitest"
 import {
   confirmPayloadSchema,
   findDuplicates,
-  parsedImportSchema,
+  makeParsedImportSchema,
 } from "./schema"
+
+// The extraction schema is now built per-user; these tests use the
+// default instrument list.
+const parsedImportSchema = makeParsedImportSchema([
+  "NAS100",
+  "US30",
+  "XAUUSD",
+  "XAGUSD",
+  "USOIL",
+])
 
 const record = (
   tradeDate: string | null,
@@ -70,7 +80,7 @@ describe("findDuplicates", () => {
   })
 })
 
-describe("parsedImportSchema", () => {
+describe("makeParsedImportSchema", () => {
   it("accepts a well-formed extraction", () => {
     const result = parsedImportSchema.safeParse({
       detectedTimezone: "America/New_York",
@@ -100,7 +110,7 @@ describe("parsedImportSchema", () => {
     expect(result.success).toBe(true)
   })
 
-  it("rejects symbols outside the enum and malformed dates", () => {
+  it("rejects symbols outside the user's list and malformed dates", () => {
     const base = {
       sourceTextFragment: "x",
       tradeDate: "07/06/2026",

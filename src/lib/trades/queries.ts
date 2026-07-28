@@ -1,11 +1,8 @@
 import { getUserContext } from "@/lib/auth/context"
 import { createClient } from "@/lib/supabase/server"
 import type { Tables } from "@/lib/database.types"
-import {
-  tradeDirectionValues,
-  tradeOutcomeValues,
-  tradeSymbolValues,
-} from "@/lib/trades/schema"
+import { tradeDirectionValues, tradeOutcomeValues } from "@/lib/trades/schema"
+import { isKnownSymbol } from "@/lib/trades/symbols"
 
 export type TradeWithSetups = Tables<"trades"> & {
   trade_setup_links: { is_primary: boolean; trade_setups: { id: string; name: string } | null }[]
@@ -40,14 +37,10 @@ export async function listTrades(filters: TradeFilters = {}) {
 
   if (filters.from) query = query.gte("trade_date", filters.from)
   if (filters.to) query = query.lte("trade_date", filters.to)
-  if (
-    filters.symbol &&
-    (tradeSymbolValues as readonly string[]).includes(filters.symbol)
-  ) {
-    query = query.eq(
-      "symbol",
-      filters.symbol as (typeof tradeSymbolValues)[number]
-    )
+  // Any catalog symbol, not just the user's current picks — narrowing the
+  // picker shouldn't make older trades unfilterable.
+  if (filters.symbol && isKnownSymbol(filters.symbol)) {
+    query = query.eq("symbol", filters.symbol)
   }
   if (
     filters.direction &&

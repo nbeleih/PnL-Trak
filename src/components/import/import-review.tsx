@@ -12,11 +12,7 @@ import {
   type PnlKindChoice,
 } from "@/lib/import/review-validation";
 import { normalizePnl } from "@/lib/analytics/metrics";
-import {
-  tradeDirectionValues,
-  tradeOutcomeValues,
-  tradeSymbolValues,
-} from "@/lib/trades/schema";
+import { tradeDirectionValues, tradeOutcomeValues } from "@/lib/trades/schema";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -30,6 +26,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { ManageSymbolsLink } from "@/components/trades/manage-symbols-link";
 import { WinLossToggle } from "@/components/trades/win-loss-toggle";
 import { cn } from "@/lib/utils";
 
@@ -47,8 +44,6 @@ const DIRECTION_ITEMS: Record<string, string> = {
   short: "Short",
   not_applicable: "N/A",
 };
-
-const SYMBOL_ITEMS = Object.fromEntries(tradeSymbolValues.map((s) => [s, s]));
 
 export type ReviewRecord = {
   recordId: string;
@@ -87,6 +82,8 @@ type Props = {
   records: ReviewRecord[];
   unresolvedQuestions: string[];
   importWarnings: string[];
+  /** The user's configured instruments, from Preferences. */
+  symbols: string[];
 };
 
 export function ImportReview({
@@ -94,7 +91,9 @@ export function ImportReview({
   records,
   unresolvedQuestions,
   importWarnings,
+  symbols,
 }: Props) {
+  const symbolItems = Object.fromEntries(symbols.map((s) => [s, s]));
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [edits, setEdits] = useState<EditableRecord[]>(() =>
@@ -274,7 +273,7 @@ export function ImportReview({
               <div className="space-y-1">
                 <Label htmlFor={`symbol-${index}`}>Symbol</Label>
                 <Select
-                  items={SYMBOL_ITEMS}
+                  items={symbolItems}
                   value={edit.symbol || undefined}
                   onValueChange={(v) => v && update(index, { symbol: v })}
                 >
@@ -288,8 +287,8 @@ export function ImportReview({
                   >
                     <SelectValue placeholder="Choose…" />
                   </SelectTrigger>
-                  <SelectContent>
-                    {tradeSymbolValues.map((s) => (
+                  <SelectContent footer={<ManageSymbolsLink />}>
+                    {symbols.map((s) => (
                       <SelectItem key={s} value={s}>
                         {s}
                       </SelectItem>

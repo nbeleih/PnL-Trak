@@ -5,7 +5,7 @@ import { useActionState, useState } from "react";
 
 import type { TradeActionState } from "@/lib/trades/actions";
 import type { PnlKindChoice } from "@/lib/import/review-validation";
-import { tradeSymbolValues } from "@/lib/trades/schema";
+import { ManageSymbolsLink } from "@/components/trades/manage-symbols-link";
 import { WinLossToggle } from "@/components/trades/win-loss-toggle";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -42,8 +42,6 @@ const followedRulesItems = {
   yes: "Yes",
   no: "No",
 };
-
-const symbolItems = Object.fromEntries(tradeSymbolValues.map((s) => [s, s]));
 
 /**
  * Splits a stored, possibly-signed P&L into the two things the UI shows: an
@@ -96,6 +94,8 @@ type Props = {
   ) => Promise<TradeActionState>;
   defaults: TradeFormDefaults;
   accounts: { id: string; name: string }[];
+  /** The user's configured instruments, from Preferences. */
+  symbols: string[];
   mode: "quick" | "full";
   submitLabel: string;
   /**
@@ -112,6 +112,7 @@ export function TradeForm({
   action,
   defaults: baseDefaults,
   accounts,
+  symbols,
   mode,
   submitLabel,
   returnPath = null,
@@ -131,6 +132,14 @@ export function TradeForm({
   const defaults: TradeFormDefaults = state.values
     ? { ...baseDefaults, ...state.values }
     : baseDefaults;
+
+  // Editing a trade whose instrument the user has since removed from their
+  // list must still show — and keep — that instrument.
+  const symbolOptions =
+    defaults.symbol && !symbols.includes(defaults.symbol)
+      ? [defaults.symbol, ...symbols]
+      : symbols;
+  const symbolItems = Object.fromEntries(symbolOptions.map((s) => [s, s]));
 
   return (
     <form
@@ -165,8 +174,8 @@ export function TradeForm({
             <SelectTrigger id="symbol" className="w-full">
               <SelectValue placeholder="Choose…" />
             </SelectTrigger>
-            <SelectContent>
-              {tradeSymbolValues.map((s) => (
+            <SelectContent footer={<ManageSymbolsLink />}>
+              {symbolOptions.map((s) => (
                 <SelectItem key={s} value={s}>
                   {s}
                 </SelectItem>

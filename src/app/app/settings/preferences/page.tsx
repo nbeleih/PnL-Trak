@@ -1,4 +1,5 @@
 import { requireOnboarded } from "@/lib/auth/context";
+import { resolveUserSymbols } from "@/lib/trades/symbols";
 import { PreferencesForm } from "./preferences-form";
 
 export const metadata = { title: "Preferences" };
@@ -11,7 +12,7 @@ export default async function PreferencesPage() {
       <div>
         <h1 className="text-xl font-semibold tracking-tight">Preferences</h1>
         <p className="text-sm text-muted-foreground">
-          These control dates, currency, and the calendar layout.
+          These control dates, currency, the calendar layout, and which instruments you can log trades against.
         </p>
       </div>
       <PreferencesForm
@@ -21,6 +22,7 @@ export default async function PreferencesPage() {
           defaultCurrency: ctx.preferences.default_currency,
           weekStartsOn: ctx.preferences.week_starts_on,
           showWeekends: ctx.preferences.show_weekends,
+          symbols: resolveUserSymbols(ctx.preferences.symbols),
         }}
       />
     </div>

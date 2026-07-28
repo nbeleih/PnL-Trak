@@ -5,6 +5,7 @@ import { ArrowLeft } from "lucide-react";
 import { requireOnboarded } from "@/lib/auth/context";
 import { createClient } from "@/lib/supabase/server";
 import { formatPnl, pnlToneClass } from "@/lib/format";
+import { resolveUserSymbols } from "@/lib/trades/symbols";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -191,6 +192,7 @@ export default async function ImportDetailPage({
         records={records}
         unresolvedQuestions={parsedMeta.unresolvedQuestions ?? []}
         importWarnings={parsedMeta.warnings ?? []}
+        symbols={resolveUserSymbols(ctx.preferences.symbols)}
       />
     </div>
   );
