@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Home,
+  ListChecks,
   MoreHorizontal,
   Plus,
   Sparkles,
@@ -13,9 +14,15 @@ import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { AddSheet } from "@/components/shell/add-sheet";
 
-// Home is the calendar now, so it no longer needs its own entry.
+/**
+ * Five slots, so the Add button lands on the true centre — with an even
+ * count there is no middle column and the filled circle reads as lopsided.
+ * Two destinations flank it either side. (Home is the calendar now; Trades
+ * takes the freed slot, which also saves a trip through More.)
+ */
 const items = [
   { href: "/app/dashboard", label: "Home", icon: Home },
+  { href: "/app/trades", label: "Trades", icon: ListChecks },
   { href: "__add__", label: "Add", icon: Plus },
   { href: "/app/ai", label: "AI", icon: Sparkles },
   { href: "/app/more", label: "More", icon: MoreHorizontal },
@@ -32,7 +39,7 @@ export function BottomNav() {
         className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80 lg:hidden"
         style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       >
-        <div className="mx-auto grid h-16 w-full max-w-2xl grid-cols-4">
+        <div className="mx-auto grid h-16 w-full max-w-2xl grid-cols-5">
           {items.map((item) => {
             if (item.href === "__add__") {
               return (
