@@ -4,6 +4,7 @@ import {
   computeDailySummaries,
   computePerformance,
   computeRMultiple,
+  filterToPeriod,
   normalizePnl,
   outcomePnlConflict,
   type TradeForMetrics,
@@ -221,5 +222,45 @@ describe("outcomePnlConflict", () => {
   it("accepts manual close with any sign", () => {
     expect(outcomePnlConflict("manual_close", -10)).toBeNull()
     expect(outcomePnlConflict("manual_close", 10)).toBeNull()
+  })
+})
+
+describe("filterToPeriod", () => {
+  // A March grid drawn in whole weeks also covers late Feb and early Apr.
+  const gridTrades = [
+    { trade_date: "2026-02-23", net_pnl: 500 },
+    { trade_date: "2026-03-01", net_pnl: 100 },
+    { trade_date: "2026-03-31", net_pnl: 200 },
+    { trade_date: "2026-04-02", net_pnl: -900 },
+  ]
+
+  it("keeps only the month being reported on", () => {
+    const result = filterToPeriod(gridTrades, "2026-03")
+    expect(result.map((t) => t.trade_date)).toEqual(["2026-03-01", "2026-03-31"])
+  })
+
+  it("excludes the adjacent-month trades that inflate the grid range", () => {
+    const total = filterToPeriod(gridTrades, "2026-03").reduce(
+      (sum, t) => sum + t.net_pnl,
+      0
+    )
+    // 500 and -900 belong to neighbouring months.
+    expect(total).toBe(300)
+  })
+
+  it("filters by year", () => {
+    const result = filterToPeriod(gridTrades, "2026")
+    expect(result).toHaveLength(4)
+    expect(filterToPeriod(gridTrades, "2025")).toEqual([])
+  })
+
+  it("passes everything through when the range is already exact", () => {
+    // Week view: the fetched range is the period, so nothing is dropped.
+    expect(filterToPeriod(gridTrades, null)).toEqual(gridTrades)
+  })
+
+  it("does not match a year prefix against a partial digit", () => {
+    expect(filterToPeriod([{ trade_date: "2026-03-01" }], "202")).toHaveLength(1)
+    expect(filterToPeriod([{ trade_date: "2026-03-01" }], "2027")).toEqual([])
   })
 })

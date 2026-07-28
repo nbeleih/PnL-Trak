@@ -64,7 +64,7 @@ export default async function DayPage({
           </p>
         </div>
         <Button asChild variant="outline" size="sm">
-          <Link href="/app/calendar">Calendar</Link>
+          <Link href="/app/dashboard">Calendar</Link>
         </Button>
       </div>
 

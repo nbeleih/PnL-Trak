@@ -173,6 +173,25 @@ export function computeDailySummaries(
  * Normalizes a user-described P&L to the signed convention.
  * "lost 70" -> -70, "made 75" -> +75. Used by manual entry and AI import.
  */
+/**
+ * Narrows trades to the period actually being reported on.
+ *
+ * A month grid is drawn in whole weeks, so it necessarily spans a few days
+ * of the previous and next month, and a query for that grid returns their
+ * trades too. Those extra days belong on the grid (greyed out) but must not
+ * reach the statistics, or March's win rate quietly includes late February.
+ *
+ * `prefix` is a `yyyy-MM` month or `yyyy` year; null means the fetched range
+ * is already exactly the period (as in week view), so nothing is dropped.
+ */
+export function filterToPeriod<T extends { trade_date: string }>(
+  trades: T[],
+  prefix: string | null
+): T[] {
+  if (!prefix) return trades
+  return trades.filter((trade) => trade.trade_date.startsWith(prefix))
+}
+
 export function normalizePnl(
   amount: number,
   kind: "profit" | "loss" | "signed"
