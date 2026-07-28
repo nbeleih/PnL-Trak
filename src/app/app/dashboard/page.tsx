@@ -3,9 +3,14 @@ import { TZDate } from "@date-fns/tz";
 import { format, startOfMonth, subDays } from "date-fns";
 
 import { requireOnboarded } from "@/lib/auth/context";
-import { listTradesForRange } from "@/lib/trades/queries";
+import {
+  listAccounts,
+  listTradesForRange,
+  resolveAccountId,
+} from "@/lib/trades/queries";
 import { computePerformance } from "@/lib/analytics/metrics";
 import { formatPnl, formatPercent, pnlToneClass } from "@/lib/format";
+import { AccountFilter } from "@/components/account/account-filter";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -50,7 +55,7 @@ function Stat({
 export default async function DashboardPage({
   searchParams,
 }: {
-  searchParams: Promise<{ period?: string }>;
+  searchParams: Promise<{ period?: string; account?: string }>;
 }) {
   const params = await searchParams;
   const ctx = await requireOnboarded();
@@ -75,7 +80,13 @@ export default async function DashboardPage({
           ? format(startOfMonth(now), "yyyy-MM-dd")
           : "1970-01-01";
 
-  const trades = await listTradesForRange(from, today);
+  const accounts = await listAccounts();
+  const accountId = resolveAccountId(params.account, accounts);
+  // The period tabs rebuild their own hrefs, so carry the account across.
+  const accountQuery = accountId ? `&account=${accountId}` : "";
+  const accountName = accounts.find((a) => a.id === accountId)?.name;
+
+  const trades = await listTradesForRange(from, today, accountId);
   const perf = computePerformance(trades);
 
   const recent = [...trades]
@@ -93,6 +104,9 @@ export default async function DashboardPage({
           </h1>
           <p className="text-sm text-muted-foreground">
             {from === "1970-01-01" ? "All time" : `${from} → ${today}`}
+            {/* Every stat below is scoped to this account — say so, so an
+                active filter can't be mistaken for a bad month. */}
+            {accountName ? ` · ${accountName}` : ""}
           </p>
         </div>
         <Button asChild size="sm" className="lg:hidden">
@@ -100,22 +114,28 @@ export default async function DashboardPage({
         </Button>
       </div>
 
-      <div className="flex gap-1 rounded-lg bg-muted p-1 lg:w-fit" role="tablist">
-        {PERIODS.map((p) => (
-          <Link
-            key={p.key}
-            role="tab"
-            aria-selected={p.key === period}
-            href={`/app/dashboard?period=${p.key}`}
-            className={`flex-1 rounded-md px-3 py-1.5 text-center text-sm font-medium transition-colors lg:flex-none lg:px-6 ${
-              p.key === period
-                ? "bg-background shadow-sm"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            {p.label}
-          </Link>
-        ))}
+      <div className="flex flex-wrap items-center gap-3">
+        <div
+          className="flex flex-1 gap-1 rounded-lg bg-muted p-1 lg:flex-none lg:w-fit"
+          role="tablist"
+        >
+          {PERIODS.map((p) => (
+            <Link
+              key={p.key}
+              role="tab"
+              aria-selected={p.key === period}
+              href={`/app/dashboard?period=${p.key}${accountQuery}`}
+              className={`flex-1 rounded-md px-3 py-1.5 text-center text-sm font-medium transition-colors lg:flex-none lg:px-6 ${
+                p.key === period
+                  ? "bg-background shadow-sm"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {p.label}
+            </Link>
+          ))}
+        </div>
+        <AccountFilter accounts={accounts} value={accountId ?? ""} />
       </div>
 
       {perf.sampleSize === 0 ? (

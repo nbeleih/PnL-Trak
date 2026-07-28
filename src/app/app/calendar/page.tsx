@@ -14,10 +14,15 @@ import {
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { requireOnboarded } from "@/lib/auth/context";
-import { listTradesForRange } from "@/lib/trades/queries";
+import {
+  listAccounts,
+  listTradesForRange,
+  resolveAccountId,
+} from "@/lib/trades/queries";
 import { computeDailySummaries } from "@/lib/analytics/metrics";
 import { formatPnl, pnlToneClass } from "@/lib/format";
 import { Button } from "@/components/ui/button";
+import { AccountFilter } from "@/components/account/account-filter";
 import { WeekendToggle } from "@/components/calendar/weekend-toggle";
 
 export const metadata = { title: "Calendar" };
@@ -64,7 +69,12 @@ function heatCellClass(
 export default async function CalendarPage({
   searchParams,
 }: {
-  searchParams: Promise<{ view?: string; anchor?: string; month?: string }>;
+  searchParams: Promise<{
+    view?: string;
+    anchor?: string;
+    month?: string;
+    account?: string;
+  }>;
 }) {
   const params = await searchParams;
   const ctx = await requireOnboarded();
@@ -124,9 +134,16 @@ export default async function CalendarPage({
     title = format(anchorDate, "MMMM yyyy");
   }
 
+  const accounts = await listAccounts();
+  const accountId = resolveAccountId(params.account, accounts);
+  // Every in-page link rebuilds its href from scratch, so the account has to
+  // ride along explicitly or switching week/month/year would silently reset it.
+  const accountQuery = accountId ? `&account=${accountId}` : "";
+
   const trades = await listTradesForRange(
     format(rangeStart, "yyyy-MM-dd"),
-    format(rangeEnd, "yyyy-MM-dd")
+    format(rangeEnd, "yyyy-MM-dd"),
+    accountId
   );
   const days = computeDailySummaries(trades);
 
@@ -216,18 +233,18 @@ export default async function CalendarPage({
         <div className="flex items-center gap-1">
           <Button asChild variant="outline" size="icon" className="size-9 lg:size-8">
             <Link
-              href={`/app/calendar?view=${view}&anchor=${prevAnchor}`}
+              href={`/app/calendar?view=${view}&anchor=${prevAnchor}${accountQuery}`}
               aria-label={`Previous ${view}`}
             >
               <ChevronLeft className="size-4" aria-hidden />
             </Link>
           </Button>
           <Button asChild variant="outline" size="sm" className="h-9 lg:h-8">
-            <Link href={`/app/calendar?view=${view}`}>Today</Link>
+            <Link href={`/app/calendar?view=${view}${accountQuery}`}>Today</Link>
           </Button>
           <Button asChild variant="outline" size="icon" className="size-9 lg:size-8">
             <Link
-              href={`/app/calendar?view=${view}&anchor=${nextAnchor}`}
+              href={`/app/calendar?view=${view}&anchor=${nextAnchor}${accountQuery}`}
               aria-label={`Next ${view}`}
             >
               <ChevronRight className="size-4" aria-hidden />
@@ -243,7 +260,7 @@ export default async function CalendarPage({
               key={v.key}
               role="tab"
               aria-selected={v.key === view}
-              href={`/app/calendar?view=${v.key}`}
+              href={`/app/calendar?view=${v.key}${accountQuery}`}
               className={`rounded-md px-4 py-1.5 text-center text-sm font-medium transition-colors ${
                 v.key === view
                   ? "bg-background shadow-sm"
@@ -254,7 +271,10 @@ export default async function CalendarPage({
             </Link>
           ))}
         </div>
-        {view !== "year" ? <WeekendToggle show={showWeekends} /> : null}
+        <div className="flex items-center gap-3">
+          <AccountFilter accounts={accounts} value={accountId ?? ""} />
+          {view !== "year" ? <WeekendToggle show={showWeekends} /> : null}
+        </div>
       </div>
 
       {view === "year" ? (
@@ -262,7 +282,7 @@ export default async function CalendarPage({
           {months.map((month) => (
             <Link
               key={month.prefix}
-              href={`/app/calendar?view=month&anchor=${month.prefix}`}
+              href={`/app/calendar?view=month&anchor=${month.prefix}${accountQuery}`}
               aria-label={`${month.label}: ${
                 month.tradeCount > 0
                   ? `${formatPnl(month.netPnl, currency, locale)}, ${month.tradeCount} trades`
