@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  CalendarDays,
   Home,
+  ListChecks,
   MoreHorizontal,
   Plus,
   Sparkles,
@@ -14,9 +14,15 @@ import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { AddSheet } from "@/components/shell/add-sheet";
 
+/**
+ * Five slots, so the Add button lands on the true centre — with an even
+ * count there is no middle column and the filled circle reads as lopsided.
+ * Two destinations flank it either side. (Home is the calendar now; Trades
+ * takes the freed slot, which also saves a trip through More.)
+ */
 const items = [
   { href: "/app/dashboard", label: "Home", icon: Home },
-  { href: "/app/calendar", label: "Calendar", icon: CalendarDays },
+  { href: "/app/trades", label: "Trades", icon: ListChecks },
   { href: "__add__", label: "Add", icon: Plus },
   { href: "/app/ai", label: "AI", icon: Sparkles },
   { href: "/app/more", label: "More", icon: MoreHorizontal },

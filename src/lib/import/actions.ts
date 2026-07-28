@@ -11,11 +11,14 @@ import { getUserContext, type UserContext } from "@/lib/auth/context"
 import { createClient } from "@/lib/supabase/server"
 import { resolveChatModel } from "@/lib/ai/providers"
 import { outcomePnlConflict } from "@/lib/analytics/metrics"
-import { tradeSymbolValues } from "@/lib/trades/schema"
+import {
+  resolveUserSymbols,
+  symbolPromptHints,
+} from "@/lib/trades/symbols"
 import {
   confirmPayloadSchema,
   findDuplicates,
-  parsedImportSchema,
+  makeParsedImportSchema,
   type ParsedRecord,
 } from "@/lib/import/schema"
 import type { Json } from "@/lib/database.types"
@@ -26,20 +29,17 @@ export type ImportActionState = {
   sourceText?: string
 }
 
-const SYMBOL_HINTS = `Allowed symbols (map aliases, otherwise null):
-- NAS100 (aliases: NQ, nasdaq, nas)
-- US30 (aliases: YM, dow, dow jones)
-- XAUUSD (aliases: gold, GC)
-- XAGUSD (aliases: silver, SI)
-- USOIL (aliases: oil, crude, CL, WTI)`
-
-function extractionSystemPrompt(ctx: UserContext, setups: string[]): string {
+function extractionSystemPrompt(
+  ctx: UserContext,
+  setups: string[],
+  symbols: string[]
+): string {
   const now = TZDate.tz(ctx.preferences.timezone)
   return `You extract structured trade records from a trader's free-form text. Extract — never invent.
 
 Today is ${format(now, "yyyy-MM-dd (EEEE)")} in the user's timezone (${ctx.preferences.timezone}). Default currency: ${ctx.preferences.default_currency}.
 
-${SYMBOL_HINTS}
+${symbolPromptHints(symbols)}
 
 The user's known setups (match setupNames to these when the text refers to them): ${setups.length > 0 ? setups.join(", ") : "(none yet)"}
 
@@ -125,12 +125,20 @@ export async function parseImport(
     .is("archived_at", null)
     .limit(30)
 
+  // Only the user's own instruments — both to constrain the model's output
+  // and so the review screen never proposes a symbol they don't trade.
+  const symbols = resolveUserSymbols(ctx.preferences.symbols)
+
   let extraction
   try {
     const { object } = await generateObject({
       model: resolved.model,
-      schema: parsedImportSchema,
-      system: extractionSystemPrompt(ctx, (setups ?? []).map((s) => s.name)),
+      schema: makeParsedImportSchema(symbols),
+      system: extractionSystemPrompt(
+        ctx,
+        (setups ?? []).map((s) => s.name),
+        symbols
+      ),
       prompt: `Extract the trades from this text:\n\n"""\n${sourceText}\n"""`,
     })
     extraction = object
@@ -168,9 +176,7 @@ export async function parseImport(
       if (conflict) warnings.push(conflict)
     }
     if (record.symbol === null) {
-      warnings.push(
-        `Instrument missing or not one of: ${tradeSymbolValues.join(", ")}.`
-      )
+      warnings.push(`Instrument missing or not one of: ${symbols.join(", ")}.`)
     }
     return {
       ...record,

@@ -1061,7 +1061,7 @@ export type Database = {
           rules_violated: string[]
           stop_price: number | null
           strategy_id: string | null
-          symbol: Database["public"]["Enums"]["trade_symbol"]
+          symbol: string
           target_price: number | null
           trade_date: string
           updated_at: string
@@ -1100,7 +1100,7 @@ export type Database = {
           rules_violated?: string[]
           stop_price?: number | null
           strategy_id?: string | null
-          symbol: Database["public"]["Enums"]["trade_symbol"]
+          symbol: string
           target_price?: number | null
           trade_date: string
           updated_at?: string
@@ -1139,7 +1139,7 @@ export type Database = {
           rules_violated?: string[]
           stop_price?: number | null
           strategy_id?: string | null
-          symbol?: Database["public"]["Enums"]["trade_symbol"]
+          symbol?: string
           target_price?: number | null
           trade_date?: string
           updated_at?: string
@@ -1221,6 +1221,7 @@ export type Database = {
           default_currency: string
           number_locale: string
           show_weekends: boolean
+          symbols: string[]
           timezone: string
           updated_at: string
           user_id: string
@@ -1233,6 +1234,7 @@ export type Database = {
           default_currency?: string
           number_locale?: string
           show_weekends?: boolean
+          symbols?: string[]
           timezone?: string
           updated_at?: string
           user_id: string
@@ -1245,6 +1247,7 @@ export type Database = {
           default_currency?: string
           number_locale?: string
           show_weekends?: boolean
+          symbols?: string[]
           timezone?: string
           updated_at?: string
           user_id?: string
@@ -1364,7 +1367,6 @@ export type Database = {
         | "example_trade"
         | "general_note"
       trade_direction: "long" | "short" | "not_applicable"
-      trade_symbol: "NAS100" | "US30" | "XAUUSD" | "XAGUSD" | "USOIL"
       trade_outcome:
         | "take_profit"
         | "stop_loss"
@@ -1525,7 +1527,6 @@ export const Constants = {
         "general_note",
       ],
       trade_direction: ["long", "short", "not_applicable"],
-      trade_symbol: ["NAS100", "US30", "XAUUSD", "XAGUSD", "USOIL"],
       trade_outcome: [
         "take_profit",
         "stop_loss",

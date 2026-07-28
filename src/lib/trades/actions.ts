@@ -11,6 +11,7 @@ import {
   normalizePnl,
   outcomePnlConflict,
 } from "@/lib/analytics/metrics"
+import { safeReturnPath, withReturnPath } from "@/lib/nav/return-path"
 import { tradeFormSchema, type TradeFormValues } from "@/lib/trades/schema"
 import type { TablesInsert } from "@/lib/database.types"
 
@@ -34,6 +35,12 @@ function echoValues(formData: FormData): Record<string, string> {
     if (typeof value === "string") values[key] = value
   }
   return values
+}
+
+/** The form's `returnPath`, re-validated here since form fields are forgeable. */
+function returnPathOf(formData: FormData) {
+  const value = formData.get("returnPath")
+  return safeReturnPath(typeof value === "string" ? value : undefined)
 }
 
 function formToValues(formData: FormData) {
@@ -222,7 +229,7 @@ export async function createTrade(
   }
 
   revalidatePath("/app", "layout")
-  redirect(`/app/trades/${trade.id}?created=1`)
+  redirect(withReturnPath(`/app/trades/${trade.id}?created=1`, returnPathOf(formData)))
 }
 
 export async function updateTrade(
@@ -282,7 +289,9 @@ export async function updateTrade(
   }
 
   revalidatePath("/app", "layout")
-  redirect(`/app/trades/${idParse.data}?updated=1`)
+  redirect(
+    withReturnPath(`/app/trades/${idParse.data}?updated=1`, returnPathOf(formData))
+  )
 }
 
 export async function deleteTrade(tradeId: string): Promise<{ error: string | null }> {

@@ -63,13 +63,24 @@ function SelectContent({
   sideOffset = 4,
   align = "center",
   alignOffset = 0,
-  alignItemWithTrigger = true,
+  // Base UI defaults this to true, which overlaps the popup on the trigger to
+  // line the selected item up with the value text (macOS-native behavior) and
+  // ignores side/align entirely. Long lists then open far up the page. Anchor
+  // below the trigger instead; opt back in per-instance for short lists.
+  alignItemWithTrigger = false,
+  footer,
   ...props
 }: SelectPrimitive.Popup.Props &
   Pick<
     SelectPrimitive.Positioner.Props,
     "align" | "alignOffset" | "side" | "sideOffset" | "alignItemWithTrigger"
-  >) {
+  > & {
+    /**
+     * Pinned below the list, outside it — for actions that aren't options,
+     * so they never land in the item list or keyboard selection.
+     */
+    footer?: React.ReactNode
+  }) {
   return (
     <SelectPrimitive.Portal>
       <SelectPrimitive.Positioner
@@ -89,6 +100,7 @@ function SelectContent({
           <SelectScrollUpButton />
           <SelectPrimitive.List>{children}</SelectPrimitive.List>
           <SelectScrollDownButton />
+          {footer}
         </SelectPrimitive.Popup>
       </SelectPrimitive.Positioner>
     </SelectPrimitive.Portal>

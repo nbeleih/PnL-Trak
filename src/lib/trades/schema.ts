@@ -1,17 +1,15 @@
 import { z } from "zod"
 
-// Mirrors the public.trade_symbol Postgres enum (migration 0007).
-// To add an instrument: `alter type public.trade_symbol add value 'NEW';`
-// then append it here and regenerate database.types.ts.
-export const tradeSymbolValues = [
-  "NAS100",
-  "US30",
-  "XAUUSD",
-  "XAGUSD",
-  "USOIL",
-] as const
+import { isKnownSymbol } from "@/lib/trades/symbols"
 
-export type TradeSymbol = (typeof tradeSymbolValues)[number]
+/**
+ * Any catalog instrument may be stored — deliberately wider than the user's
+ * own picker list, so removing an instrument from Preferences never makes an
+ * existing trade unsaveable. See src/lib/trades/symbols.ts.
+ */
+export const symbolSchema = z
+  .string()
+  .refine(isKnownSymbol, { error: "Choose a symbol" })
 
 export const tradeDirectionValues = ["long", "short", "not_applicable"] as const
 export const tradeOutcomeValues = [
@@ -33,7 +31,7 @@ export const tradeFormSchema = z.object({
   tradeDate: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, "Enter a valid trade date"),
-  symbol: z.enum(tradeSymbolValues, { error: "Choose a symbol" }),
+  symbol: symbolSchema,
   direction: z.enum(tradeDirectionValues),
   outcome: z.enum(tradeOutcomeValues),
   // The amount the user types; sign is normalized from pnlKind.

@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { requireOnboarded } from "@/lib/auth/context";
 import { updateTrade } from "@/lib/trades/actions";
 import { getTrade, listAccounts } from "@/lib/trades/queries";
+import { safeReturnPath } from "@/lib/nav/return-path";
+import { resolveUserSymbols } from "@/lib/trades/symbols";
 import { TradeForm } from "@/components/trades/trade-form";
 
 export const metadata = { title: "Edit trade" };
@@ -19,10 +21,12 @@ function toTimeInput(iso: string | null, timezone: string): string {
 
 export default async function EditTradePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ tradeId: string }>;
+  searchParams: Promise<{ from?: string }>;
 }) {
-  const { tradeId } = await params;
+  const [{ tradeId }, { from }] = await Promise.all([params, searchParams]);
   const [trade, accounts] = await Promise.all([
     getTrade(tradeId),
     listAccounts(),
@@ -78,8 +82,10 @@ export default async function EditTradePage({
           confidence: trade.confidence !== null ? String(trade.confidence) : "",
         }}
         accounts={accounts}
+        symbols={resolveUserSymbols(ctx.preferences.symbols)}
         mode="full"
         submitLabel="Save changes"
+        returnPath={safeReturnPath(from)}
       />
     </div>
   );

@@ -1,11 +1,8 @@
 import { getUserContext } from "@/lib/auth/context"
 import { createClient } from "@/lib/supabase/server"
 import type { Tables } from "@/lib/database.types"
-import {
-  tradeDirectionValues,
-  tradeOutcomeValues,
-  tradeSymbolValues,
-} from "@/lib/trades/schema"
+import { tradeDirectionValues, tradeOutcomeValues } from "@/lib/trades/schema"
+import { isKnownSymbol } from "@/lib/trades/symbols"
 
 export type TradeWithSetups = Tables<"trades"> & {
   trade_setup_links: { is_primary: boolean; trade_setups: { id: string; name: string } | null }[]
@@ -40,14 +37,10 @@ export async function listTrades(filters: TradeFilters = {}) {
 
   if (filters.from) query = query.gte("trade_date", filters.from)
   if (filters.to) query = query.lte("trade_date", filters.to)
-  if (
-    filters.symbol &&
-    (tradeSymbolValues as readonly string[]).includes(filters.symbol)
-  ) {
-    query = query.eq(
-      "symbol",
-      filters.symbol as (typeof tradeSymbolValues)[number]
-    )
+  // Any catalog symbol, not just the user's current picks — narrowing the
+  // picker shouldn't make older trades unfilterable.
+  if (filters.symbol && isKnownSymbol(filters.symbol)) {
+    query = query.eq("symbol", filters.symbol)
   }
   if (
     filters.direction &&
@@ -110,10 +103,32 @@ export async function listAccounts() {
   return data ?? []
 }
 
-export async function listTradesForRange(from: string, to: string) {
+/**
+ * Resolves an `?account=` search param to an account id the caller actually
+ * owns, or undefined for "all accounts". Checking membership (rather than
+ * just UUID shape) keeps a stale bookmark or hand-edited URL from either
+ * erroring the query or silently showing an empty period.
+ */
+export function resolveAccountId(
+  param: string | undefined,
+  accounts: { id: string }[]
+): string | undefined {
+  if (!param || param === "all") return undefined
+  return accounts.some((account) => account.id === param) ? param : undefined
+}
+
+/**
+ * `accountId` undefined means every account *including* trades that were
+ * never assigned to one — those are only ever visible under "all".
+ */
+export async function listTradesForRange(
+  from: string,
+  to: string,
+  accountId?: string
+) {
   const ctx = await getUserContext()
   const supabase = await createClient()
-  const { data, error } = await supabase
+  let query = supabase
     .from("trades")
     .select(
       "id, trade_date, net_pnl, outcome, r_multiple, followed_rules, symbol, direction, currency"
@@ -122,7 +137,10 @@ export async function listTradesForRange(from: string, to: string) {
     .is("deleted_at", null)
     .gte("trade_date", from)
     .lte("trade_date", to)
-    .order("trade_date")
+
+  if (accountId) query = query.eq("account_id", accountId)
+
+  const { data, error } = await query.order("trade_date")
   if (error) throw error
   return data ?? []
 }

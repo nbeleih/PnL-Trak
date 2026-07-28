@@ -4,6 +4,8 @@ import { format } from "date-fns";
 import { requireOnboarded } from "@/lib/auth/context";
 import { createTrade } from "@/lib/trades/actions";
 import { listAccounts } from "@/lib/trades/queries";
+import { safeReturnPath } from "@/lib/nav/return-path";
+import { resolveUserSymbols } from "@/lib/trades/symbols";
 import { TradeForm } from "@/components/trades/trade-form";
 
 export const metadata = { title: "New trade" };
@@ -11,7 +13,7 @@ export const metadata = { title: "New trade" };
 export default async function NewTradePage({
   searchParams,
 }: {
-  searchParams: Promise<{ mode?: string; date?: string }>;
+  searchParams: Promise<{ mode?: string; date?: string; from?: string }>;
 }) {
   const [ctx, accounts, params] = await Promise.all([
     requireOnboarded(),
@@ -45,8 +47,10 @@ export default async function NewTradePage({
         action={createTrade}
         defaults={{ tradeDate }}
         accounts={accounts}
+        symbols={resolveUserSymbols(ctx.preferences.symbols)}
         mode={mode}
         submitLabel="Save trade"
+        returnPath={safeReturnPath(params.from)}
       />
     </div>
   );

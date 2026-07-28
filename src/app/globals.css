@@ -133,3 +133,57 @@
     @apply font-sans;
   }
 }
+/**
+ * PnL Trak loading mark — draws the equity curve on, holds, then wipes it off,
+ * with the node popping in at the top. Consumed by
+ * src/components/brand/logo-loader.tsx.
+ *
+ * The loop is seamless because stroke-dasharray equals the path length: at
+ * offset +len the whole path sits in the gap (invisible), at 0 it sits inside
+ * the dash (fully drawn), and at -len it is in the next gap — so 100% renders
+ * identically to 0% with no jump cut.
+ *
+ * stroke-dasharray deliberately lives on the SVG element, not here: with
+ * prefers-reduced-motion the animation is dropped, stroke-dashoffset falls back
+ * to 0, and the dash still covers the path — leaving a static, fully drawn mark
+ * rather than an invisible one.
+ */
+@theme inline {
+  --animate-glyph-draw: glyph-draw 1.8s ease-in-out infinite;
+  --animate-glyph-node: glyph-node 1.8s ease-in-out infinite;
+
+  @keyframes glyph-draw {
+    0%,
+    6% {
+      stroke-dashoffset: var(--pt-glyph-len, 24.77);
+    }
+    48%,
+    66% {
+      stroke-dashoffset: 0;
+    }
+    100% {
+      stroke-dashoffset: calc(var(--pt-glyph-len, 24.77) * -1);
+    }
+  }
+
+  @keyframes glyph-node {
+    0%,
+    38% {
+      opacity: 0;
+      transform: scale(0.35);
+    }
+    54% {
+      opacity: 1;
+      transform: scale(1.18);
+    }
+    66%,
+    78% {
+      opacity: 1;
+      transform: scale(1);
+    }
+    100% {
+      opacity: 0;
+      transform: scale(0.85);
+    }
+  }
+}

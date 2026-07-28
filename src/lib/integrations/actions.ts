@@ -7,6 +7,7 @@ import { z } from "zod"
 import { getUserContext } from "@/lib/auth/context"
 import { createClient } from "@/lib/supabase/server"
 import { decryptSecret, encryptSecret, maskKey } from "@/lib/ai/crypto"
+import { describeProviderError } from "@/lib/ai/errors"
 import { fetchAvailableModels, type ModelOption } from "@/lib/ai/models"
 import {
   buildModelForTest,
@@ -233,12 +234,17 @@ export async function testProviderConnection(
     await generateText({
       model,
       prompt: "Reply with the single word: ok",
-      maxOutputTokens: 8,
+      // OpenAI rejects max_output_tokens below 16. Reasoning models also spend
+      // output tokens on internal reasoning before any text, so leave headroom
+      // rather than sitting on the floor — we only check that the call succeeds.
+      maxOutputTokens: 64,
+      // A connection test should fail fast. The failures users actually hit
+      // here (no credit, bad key, wrong model) never succeed on retry, and
+      // retrying just makes the button hang before showing the same message.
+      maxRetries: 0,
     })
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Unknown error"
-    // Provider errors can embed request details; keep it short and key-free.
-    return { error: `Connection failed: ${message.slice(0, 200)}` }
+    return { error: describeProviderError(error, parsed.data) }
   }
 
   await supabase

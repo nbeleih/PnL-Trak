@@ -2,7 +2,6 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
-import { tradeSymbolValues } from "@/lib/trades/schema";
 import {
   Select,
   SelectContent,
@@ -13,12 +12,22 @@ import {
 
 type Props = {
   defaults: { symbol: string; direction: string; outcome: string };
+  /**
+   * The user's configured instruments, plus whatever the current filter
+   * points at — so a bookmarked filter on a since-removed instrument still
+   * shows what it is filtering by.
+   */
+  symbols: string[];
 };
 
-export function TradeFiltersBar({ defaults }: Props) {
+export function TradeFiltersBar({ defaults, symbols }: Props) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const options =
+    defaults.symbol && !symbols.includes(defaults.symbol)
+      ? [defaults.symbol, ...symbols]
+      : symbols;
 
   function setParam(key: string, value: string) {
     const params = new URLSearchParams(searchParams);
@@ -33,7 +42,7 @@ export function TradeFiltersBar({ defaults }: Props) {
       <Select
         items={{
           all: "All symbols",
-          ...Object.fromEntries(tradeSymbolValues.map((s) => [s, s])),
+          ...Object.fromEntries(options.map((s) => [s, s])),
         }}
         defaultValue={defaults.symbol || "all"}
         onValueChange={(v) => setParam("symbol", v ?? "all")}
@@ -43,7 +52,7 @@ export function TradeFiltersBar({ defaults }: Props) {
         </SelectTrigger>
         <SelectContent>
           <SelectItem value="all">All symbols</SelectItem>
-          {tradeSymbolValues.map((s) => (
+          {options.map((s) => (
             <SelectItem key={s} value={s}>
               {s}
             </SelectItem>

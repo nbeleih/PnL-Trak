@@ -4,7 +4,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BookOpenText,
-  CalendarDays,
   Crosshair,
   Home,
   KeyRound,
@@ -32,8 +31,8 @@ type NavItem = {
 };
 
 const MAIN: NavItem[] = [
+  // Dashboard now hosts the calendar and the trade list as tabs.
   { href: "/app/dashboard", label: "Dashboard", icon: Home },
-  { href: "/app/calendar", label: "Calendar", icon: CalendarDays, match: "/app/calendar" },
   { href: "/app/trades", label: "Trades", icon: ListChecks, match: "/app/trades" },
   { href: "/app/ai", label: "AI Analyst", icon: Sparkles, match: "/app/ai" },
   { href: "/app/import", label: "Bulk entry", icon: Wand2, match: "/app/import" },

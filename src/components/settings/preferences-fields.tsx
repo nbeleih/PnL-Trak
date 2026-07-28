@@ -12,6 +12,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { SymbolPicker } from "@/components/settings/symbol-picker";
+import { resolveUserSymbols } from "@/lib/trades/symbols";
 
 const COMMON_CURRENCIES = ["USD", "EUR", "GBP", "CAD", "AUD", "JPY", "CHF"];
 
@@ -22,17 +24,22 @@ type Props = {
     defaultCurrency: string;
     weekStartsOn: "monday" | "sunday" | "saturday";
     showWeekends: boolean;
+    /** Only needed by forms that render the instrument picker. */
+    symbols?: string[];
   };
   /** When true, an unset timezone is auto-filled from the device. */
   detectTimezone?: boolean;
   /** The calendar page owns this toggle now; onboarding still shows it. */
   showWeekendToggle?: boolean;
+  /** Onboarding leaves the instrument list on its defaults; settings edits it. */
+  showSymbolPicker?: boolean;
 };
 
 export function PreferencesFields({
   defaults,
   detectTimezone,
   showWeekendToggle = true,
+  showSymbolPicker = false,
 }: Props) {
   const [timezone, setTimezone] = useState(defaults.timezone);
   const [showWeekends, setShowWeekends] = useState(defaults.showWeekends);
@@ -121,6 +128,8 @@ export function PreferencesFields({
           </Select>
         </div>
       </div>
+
+      {showSymbolPicker ? <SymbolPicker defaults={resolveUserSymbols(defaults.symbols)} /> : null}
 
       {showWeekendToggle ? (
         <div className="flex items-center justify-between rounded-lg border p-3">

@@ -5,7 +5,7 @@
  * sample data (never Math.random / Date.now), and the colours mirror the real
  * app: green/red P&L tone from src/lib/format.ts and the calendar's
  * bg-emerald-500/10 / bg-red-500/10 day-cell conventions
- * (src/app/app/calendar/page.tsx). The numbers are illustrative sample data,
+ * (src/app/app/dashboard/page.tsx). The numbers are illustrative sample data,
  * not real results.
  */
 import { ArrowUpRight, BookOpenText, Sparkles } from "lucide-react";

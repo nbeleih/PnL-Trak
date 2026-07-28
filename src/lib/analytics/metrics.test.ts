@@ -4,6 +4,7 @@ import {
   computeDailySummaries,
   computePerformance,
   computeRMultiple,
+  filterToPeriod,
   normalizePnl,
   outcomePnlConflict,
   type TradeForMetrics,
@@ -221,5 +222,103 @@ describe("outcomePnlConflict", () => {
   it("accepts manual close with any sign", () => {
     expect(outcomePnlConflict("manual_close", -10)).toBeNull()
     expect(outcomePnlConflict("manual_close", 10)).toBeNull()
+  })
+})
+
+describe("filterToPeriod", () => {
+  // A March grid drawn in whole weeks also covers late Feb and early Apr.
+  const gridTrades = [
+    { trade_date: "2026-02-23", net_pnl: 500 },
+    { trade_date: "2026-03-01", net_pnl: 100 },
+    { trade_date: "2026-03-31", net_pnl: 200 },
+    { trade_date: "2026-04-02", net_pnl: -900 },
+  ]
+
+  it("keeps only the month being reported on", () => {
+    const result = filterToPeriod(gridTrades, "2026-03")
+    expect(result.map((t) => t.trade_date)).toEqual(["2026-03-01", "2026-03-31"])
+  })
+
+  it("excludes the adjacent-month trades that inflate the grid range", () => {
+    const total = filterToPeriod(gridTrades, "2026-03").reduce(
+      (sum, t) => sum + t.net_pnl,
+      0
+    )
+    // 500 and -900 belong to neighbouring months.
+    expect(total).toBe(300)
+  })
+
+  it("filters by year", () => {
+    const result = filterToPeriod(gridTrades, "2026")
+    expect(result).toHaveLength(4)
+    expect(filterToPeriod(gridTrades, "2025")).toEqual([])
+  })
+
+  it("passes everything through when the range is already exact", () => {
+    // Week view: the fetched range is the period, so nothing is dropped.
+    expect(filterToPeriod(gridTrades, null)).toEqual(gridTrades)
+  })
+
+  it("does not match a year prefix against a partial digit", () => {
+    expect(filterToPeriod([{ trade_date: "2026-03-01" }], "202")).toHaveLength(1)
+    expect(filterToPeriod([{ trade_date: "2026-03-01" }], "2027")).toEqual([])
+  })
+})
+
+describe("period total invariant", () => {
+  /**
+   * The dashboard shows ONE headline P&L, summed from computeDailySummaries.
+   * The stat grid beside it is derived from computePerformance. If those two
+   * ever disagreed, the page would contradict itself — so this pins the
+   * invariant that lets the total be stated once.
+   */
+  const sumDays = (rows: TradeForMetrics[]) =>
+    Math.round(
+      [...computeDailySummaries(rows).values()].reduce(
+        (total, day) => total + day.netPnl,
+        0
+      ) * 100
+    ) / 100
+
+  it("agrees with computePerformance on a mixed set", () => {
+    const rows = [
+      trade({ trade_date: "2026-03-01", net_pnl: 120.55, outcome: "take_profit" }),
+      trade({ trade_date: "2026-03-01", net_pnl: -80.25, outcome: "stop_loss" }),
+      trade({ trade_date: "2026-03-02", net_pnl: 0, outcome: "breakeven" }),
+      trade({ trade_date: "2026-03-03", net_pnl: 45.1, outcome: "manual_close" }),
+    ]
+    expect(sumDays(rows)).toBe(computePerformance(rows).netPnl)
+  })
+
+  it("agrees when open trades carry a non-zero P&L", () => {
+    // Both paths must discard the open trade's unrealised number. This is the
+    // case that would otherwise make the headline total disagree with the grid.
+    const rows = [
+      trade({ trade_date: "2026-03-01", net_pnl: 100, outcome: "take_profit" }),
+      trade({ trade_date: "2026-03-01", net_pnl: 999, outcome: "open" }),
+    ]
+    expect(sumDays(rows)).toBe(100)
+    expect(computePerformance(rows).netPnl).toBe(100)
+  })
+
+  it("agrees when cancelled trades are present", () => {
+    const rows = [
+      trade({ trade_date: "2026-03-01", net_pnl: 50, outcome: "take_profit" }),
+      trade({ trade_date: "2026-03-01", net_pnl: 777, outcome: "cancelled" }),
+    ]
+    expect(sumDays(rows)).toBe(50)
+    expect(computePerformance(rows).netPnl).toBe(50)
+  })
+
+  it("agrees across many cent-level values without rounding drift", () => {
+    // computeDailySummaries rounds per trade; computePerformance rounds once.
+    const rows = Array.from({ length: 40 }, (_, i) =>
+      trade({
+        trade_date: `2026-03-${String((i % 28) + 1).padStart(2, "0")}`,
+        net_pnl: i % 2 === 0 ? 33.33 : -11.11,
+        outcome: i % 2 === 0 ? "take_profit" : "stop_loss",
+      })
+    )
+    expect(sumDays(rows)).toBe(computePerformance(rows).netPnl)
   })
 })
