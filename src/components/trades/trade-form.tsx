@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useActionState, useState } from "react";
+import { ChevronUp } from "lucide-react";
 
 import type { TradeActionState } from "@/lib/trades/actions";
 import type { PnlKindChoice } from "@/lib/import/review-validation";
@@ -18,6 +19,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
 
 const outcomes = [
   { value: "take_profit", label: "Take profit" },
@@ -306,177 +308,200 @@ export function TradeForm({
         />
       </div>
 
-      {!showAdvanced ? (
-        <Button
-          type="button"
-          variant="ghost"
-          className="w-full"
-          onClick={() => setShowAdvanced(true)}
-        >
-          Show advanced fields
-        </Button>
-      ) : (
-        <div className="space-y-5 rounded-xl border p-4">
+      <Button
+        type="button"
+        variant="ghost"
+        className={cn("w-full", showAdvanced && "hidden")}
+        onClick={() => setShowAdvanced(true)}
+        aria-expanded={showAdvanced}
+        aria-controls="advanced-fields"
+      >
+        Show advanced fields
+      </Button>
+      {/*
+        Hidden rather than unmounted: collapsing must not quietly discard
+        entry times, prices, or emotions the user already filled in —
+        unmounted inputs leave the DOM and never reach the FormData.
+      */}
+      <div
+        id="advanced-fields"
+        className={cn(
+          "space-y-5 rounded-xl border p-4",
+          !showAdvanced && "hidden"
+        )}
+      >
+        <div className="flex items-center justify-between gap-2">
           <p className="text-sm font-medium">Advanced</p>
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="entryTime">Entry time</Label>
-              <Input
-                id="entryTime"
-                name="entryTime"
-                type="time"
-                defaultValue={defaults.entryTime}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="exitTime">Exit time</Label>
-              <Input
-                id="exitTime"
-                name="exitTime"
-                type="time"
-                defaultValue={defaults.exitTime}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="entryPrice">Entry price</Label>
-              <Input
-                id="entryPrice"
-                name="entryPrice"
-                type="number"
-                step="any"
-                inputMode="decimal"
-                defaultValue={defaults.entryPrice}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="exitPrice">Exit price</Label>
-              <Input
-                id="exitPrice"
-                name="exitPrice"
-                type="number"
-                step="any"
-                inputMode="decimal"
-                defaultValue={defaults.exitPrice}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="stopPrice">Stop price</Label>
-              <Input
-                id="stopPrice"
-                name="stopPrice"
-                type="number"
-                step="any"
-                inputMode="decimal"
-                defaultValue={defaults.stopPrice}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="targetPrice">Target price</Label>
-              <Input
-                id="targetPrice"
-                name="targetPrice"
-                type="number"
-                step="any"
-                inputMode="decimal"
-                defaultValue={defaults.targetPrice}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="positionSize">Size</Label>
-              <Input
-                id="positionSize"
-                name="positionSize"
-                type="number"
-                step="any"
-                inputMode="decimal"
-                defaultValue={defaults.positionSize}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="fees">Fees</Label>
-              <Input
-                id="fees"
-                name="fees"
-                type="number"
-                step="0.01"
-                inputMode="decimal"
-                defaultValue={defaults.fees}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="riskAmount">Risk ($)</Label>
-              <Input
-                id="riskAmount"
-                name="riskAmount"
-                type="number"
-                step="0.01"
-                inputMode="decimal"
-                defaultValue={defaults.riskAmount}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="confidence">Confidence (1–5)</Label>
-              <Input
-                id="confidence"
-                name="confidence"
-                type="number"
-                min={1}
-                max={5}
-                defaultValue={defaults.confidence}
-              />
-            </div>
-          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => setShowAdvanced(false)}
+            aria-expanded={showAdvanced}
+            aria-controls="advanced-fields"
+          >
+            <ChevronUp className="size-4" aria-hidden />
+            Hide
+          </Button>
+        </div>
+        <div className="grid grid-cols-2 gap-4">
           <div className="space-y-2">
-            <Label htmlFor="strategyName">Strategy</Label>
+            <Label htmlFor="entryTime">Entry time</Label>
             <Input
-              id="strategyName"
-              name="strategyName"
-              maxLength={80}
-              placeholder="e.g. ICT 2022 model"
-              defaultValue={defaults.strategyName}
+              id="entryTime"
+              name="entryTime"
+              type="time"
+              defaultValue={defaults.entryTime}
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="followedRules">Followed your rules?</Label>
-            <Select
-              name="followedRules"
-              items={followedRulesItems}
-              defaultValue={defaults.followedRules ?? "unset"}
-            >
-              <SelectTrigger id="followedRules" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="unset">Not tracked</SelectItem>
-                <SelectItem value="yes">Yes</SelectItem>
-                <SelectItem value="no">No</SelectItem>
-              </SelectContent>
-            </Select>
+            <Label htmlFor="exitTime">Exit time</Label>
+            <Input
+              id="exitTime"
+              name="exitTime"
+              type="time"
+              defaultValue={defaults.exitTime}
+            />
           </div>
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="emotionBefore">Emotion before</Label>
-              <Input
-                id="emotionBefore"
-                name="emotionBefore"
-                maxLength={120}
-                placeholder="calm, FOMO…"
-                defaultValue={defaults.emotionBefore}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="emotionDuring">Emotion during</Label>
-              <Input
-                id="emotionDuring"
-                name="emotionDuring"
-                maxLength={120}
-                placeholder="patient, anxious…"
-                defaultValue={defaults.emotionDuring}
-              />
-            </div>
+          <div className="space-y-2">
+            <Label htmlFor="entryPrice">Entry price</Label>
+            <Input
+              id="entryPrice"
+              name="entryPrice"
+              type="number"
+              step="any"
+              inputMode="decimal"
+              defaultValue={defaults.entryPrice}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="exitPrice">Exit price</Label>
+            <Input
+              id="exitPrice"
+              name="exitPrice"
+              type="number"
+              step="any"
+              inputMode="decimal"
+              defaultValue={defaults.exitPrice}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="stopPrice">Stop price</Label>
+            <Input
+              id="stopPrice"
+              name="stopPrice"
+              type="number"
+              step="any"
+              inputMode="decimal"
+              defaultValue={defaults.stopPrice}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="targetPrice">Target price</Label>
+            <Input
+              id="targetPrice"
+              name="targetPrice"
+              type="number"
+              step="any"
+              inputMode="decimal"
+              defaultValue={defaults.targetPrice}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="positionSize">Size</Label>
+            <Input
+              id="positionSize"
+              name="positionSize"
+              type="number"
+              step="any"
+              inputMode="decimal"
+              defaultValue={defaults.positionSize}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="fees">Fees</Label>
+            <Input
+              id="fees"
+              name="fees"
+              type="number"
+              step="0.01"
+              inputMode="decimal"
+              defaultValue={defaults.fees}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="riskAmount">Risk ($)</Label>
+            <Input
+              id="riskAmount"
+              name="riskAmount"
+              type="number"
+              step="0.01"
+              inputMode="decimal"
+              defaultValue={defaults.riskAmount}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="confidence">Confidence (1–5)</Label>
+            <Input
+              id="confidence"
+              name="confidence"
+              type="number"
+              min={1}
+              max={5}
+              defaultValue={defaults.confidence}
+            />
           </div>
         </div>
-      )}
+        <div className="space-y-2">
+          <Label htmlFor="strategyName">Strategy</Label>
+          <Input
+            id="strategyName"
+            name="strategyName"
+            maxLength={80}
+            placeholder="e.g. ICT 2022 model"
+            defaultValue={defaults.strategyName}
+          />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="followedRules">Followed your rules?</Label>
+          <Select
+            name="followedRules"
+            items={followedRulesItems}
+            defaultValue={defaults.followedRules ?? "unset"}
+          >
+            <SelectTrigger id="followedRules" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="unset">Not tracked</SelectItem>
+              <SelectItem value="yes">Yes</SelectItem>
+              <SelectItem value="no">No</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="grid grid-cols-2 gap-4">
+          <div className="space-y-2">
+            <Label htmlFor="emotionBefore">Emotion before</Label>
+            <Input
+              id="emotionBefore"
+              name="emotionBefore"
+              maxLength={120}
+              placeholder="calm, FOMO…"
+              defaultValue={defaults.emotionBefore}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="emotionDuring">Emotion during</Label>
+            <Input
+              id="emotionDuring"
+              name="emotionDuring"
+              maxLength={120}
+              placeholder="patient, anxious…"
+              defaultValue={defaults.emotionDuring}
+            />
+          </div>
+        </div>
+      </div>
 
       {state.warning ? (
         <div
