@@ -98,6 +98,12 @@ type Props = {
   accounts: { id: string; name: string }[];
   mode: "quick" | "full";
   submitLabel: string;
+  /**
+   * Where the user was before this form — a calendar day, say. Cancel goes
+   * back there, and the action carries it to the saved trade so its back
+   * button does too. Null falls back to the trade list.
+   */
+  returnPath?: string | null;
 };
 
 const initialState: TradeActionState = { error: null };
@@ -108,6 +114,7 @@ export function TradeForm({
   accounts,
   mode,
   submitLabel,
+  returnPath = null,
 }: Props) {
   const [state, formAction, pending] = useActionState(action, initialState);
   const [showAdvanced, setShowAdvanced] = useState(mode === "full");
@@ -131,6 +138,11 @@ export function TradeForm({
       action={formAction}
       className="space-y-5 lg:max-w-2xl"
     >
+      {/* Rides along to the action, which redirects to the saved trade with
+          it, so the trip back ends where the trip started. */}
+      {returnPath ? (
+        <input type="hidden" name="returnPath" value={returnPath} />
+      ) : null}
       <div className="grid grid-cols-2 gap-4">
         <div className="space-y-2">
           <Label htmlFor="tradeDate">Date</Label>
@@ -488,7 +500,7 @@ export function TradeForm({
           {pending ? "Saving…" : submitLabel}
         </Button>
         <Button type="button" size="lg" variant="outline" asChild>
-          <Link href="/app/trades">Cancel</Link>
+          <Link href={returnPath ?? "/app/trades"}>Cancel</Link>
         </Button>
       </div>
     </form>

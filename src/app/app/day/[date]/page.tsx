@@ -6,6 +6,7 @@ import { requireOnboarded } from "@/lib/auth/context";
 import { createClient } from "@/lib/supabase/server";
 import { computePerformance } from "@/lib/analytics/metrics";
 import { formatPnl, pnlToneClass } from "@/lib/format";
+import { safeReturnPath, withReturnPath } from "@/lib/nav/return-path";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
@@ -13,11 +14,17 @@ export const metadata = { title: "Day" };
 
 export default async function DayPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ date: string }>;
+  searchParams: Promise<{ from?: string }>;
 }) {
-  const { date } = await params;
+  const [{ date }, { from }] = await Promise.all([params, searchParams]);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) notFound();
+
+  // The calendar the user came from, so both the Calendar button and anything
+  // added here return to that exact view rather than the default month.
+  const calendarHref = safeReturnPath(from) ?? "/app/dashboard";
 
   const ctx = await requireOnboarded();
   const supabase = await createClient();
@@ -64,13 +71,18 @@ export default async function DayPage({
           </p>
         </div>
         <Button asChild variant="outline" size="sm">
-          <Link href="/app/dashboard">Calendar</Link>
+          <Link href={calendarHref}>Calendar</Link>
         </Button>
       </div>
 
       <div className="flex gap-2">
         <Button asChild size="sm">
-          <Link href={`/app/trades/new?mode=quick&date=${date}`}>
+          <Link
+            href={withReturnPath(
+              `/app/trades/new?mode=quick&date=${date}`,
+              calendarHref
+            )}
+          >
             Add trade
           </Link>
         </Button>
@@ -119,7 +131,7 @@ export default async function DayPage({
           {trades.map((trade) => (
             <li key={trade.id}>
               <Link
-                href={`/app/trades/${trade.id}`}
+                href={withReturnPath(`/app/trades/${trade.id}`, calendarHref)}
                 className="flex items-center gap-3 p-4 transition-colors hover:bg-accent active:bg-accent"
               >
                 <div className="min-w-0 flex-1">

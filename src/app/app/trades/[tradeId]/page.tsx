@@ -4,6 +4,11 @@ import { notFound } from "next/navigation";
 import { requireOnboarded } from "@/lib/auth/context";
 import { getTrade } from "@/lib/trades/queries";
 import { formatPnl, formatMoney, pnlToneClass } from "@/lib/format";
+import {
+  returnLabel,
+  safeReturnPath,
+  withReturnPath,
+} from "@/lib/nav/return-path";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -33,13 +38,18 @@ function Detail({ label, value }: { label: string; value: React.ReactNode }) {
 
 export default async function TradeDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ tradeId: string }>;
+  searchParams: Promise<{ from?: string }>;
 }) {
-  const { tradeId } = await params;
+  const [{ tradeId }, { from }] = await Promise.all([params, searchParams]);
   const ctx = await requireOnboarded();
   const trade = await getTrade(tradeId);
   if (!trade) notFound();
+
+  // Reached from a calendar day? Back means that calendar, not the trade list.
+  const backHref = safeReturnPath(from) ?? "/app/trades";
 
   const locale = ctx.preferences.number_locale;
   const setups = trade.trade_setup_links
@@ -72,7 +82,14 @@ export default async function TradeDetailPage({
 
       <div className="flex gap-2">
         <Button asChild variant="outline" size="sm">
-          <Link href={`/app/trades/${trade.id}/edit`}>Edit</Link>
+          <Link
+            href={withReturnPath(
+              `/app/trades/${trade.id}/edit`,
+              safeReturnPath(from)
+            )}
+          >
+            Edit
+          </Link>
         </Button>
         <DeleteTradeButton tradeId={trade.id} />
       </div>
@@ -152,7 +169,7 @@ export default async function TradeDetailPage({
 
       <Separator />
       <Button asChild variant="ghost" size="sm">
-        <Link href="/app/trades">← All trades</Link>
+        <Link href={backHref}>← {returnLabel(backHref)}</Link>
       </Button>
     </div>
   );

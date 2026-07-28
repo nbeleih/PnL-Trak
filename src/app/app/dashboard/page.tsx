@@ -25,6 +25,7 @@ import {
   filterToPeriod,
 } from "@/lib/analytics/metrics";
 import { formatPnl, formatPercent, pnlToneClass } from "@/lib/format";
+import { withReturnPath } from "@/lib/nav/return-path";
 import { cn } from "@/lib/utils";
 import { AccountFilter } from "@/components/account/account-filter";
 import { LinkPendingMark } from "@/components/brand/link-pending-mark";
@@ -250,6 +251,10 @@ export default async function DashboardPage({
     const query = search.toString();
     return query ? `/app/dashboard?${query}` : "/app/dashboard";
   }
+
+  // Day cells hand the calendar's exact state along, so anything reached from
+  // a day — including a trade added there — can come back to this view.
+  const dayHref = (key: string) => withReturnPath(`/app/day/${key}`, href());
 
   // ---------- day cells (week + month) ----------
   const cells: Date[] = [];
@@ -642,7 +647,7 @@ export default async function DashboardPage({
               return (
                 <Link
                   key={key}
-                  href={`/app/day/${key}`}
+                  href={dayHref(key)}
                   aria-label={`${format(date, "MMMM d")}: ${stateLabel}${day ? `, ${day.tradeCount} trades` : ""}`}
                   className={`flex flex-col rounded-lg border p-1.5 text-left transition-colors hover:bg-accent active:bg-accent ${
                     view === "week"
@@ -698,7 +703,7 @@ export default async function DashboardPage({
                 return (
                   <li key={key}>
                     <Link
-                      href={`/app/day/${key}`}
+                      href={dayHref(key)}
                       className={`flex items-center gap-3 p-4 transition-colors hover:bg-accent active:bg-accent ${
                         day
                           ? dayCellClasses(day.netPnl, day.tradeCount, openOnly)
