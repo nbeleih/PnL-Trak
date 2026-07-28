@@ -21,6 +21,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/brand/logo";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
+import { SignOutButton } from "@/components/auth/sign-out-button";
 
 type NavItem = {
   href: string;
@@ -132,14 +133,17 @@ export function Sidebar({ displayName, email }: Props) {
         <Section title="Settings" items={SETTINGS} pathname={pathname} />
       </nav>
 
-      <div className="flex items-center justify-between gap-3 border-t px-5 py-4">
-        <div className="min-w-0">
-          <p className="truncate text-sm font-medium">{displayName}</p>
-          {email ? (
-            <p className="truncate text-xs text-muted-foreground">{email}</p>
-          ) : null}
+      <div className="space-y-3 border-t px-5 py-4">
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="truncate text-sm font-medium">{displayName}</p>
+            {email ? (
+              <p className="truncate text-xs text-muted-foreground">{email}</p>
+            ) : null}
+          </div>
+          <ThemeToggle className="shrink-0" />
         </div>
-        <ThemeToggle className="shrink-0" />
+        <SignOutButton size="sm" className="w-full justify-start" />
       </div>
     </aside>
   );

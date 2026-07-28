@@ -10,9 +10,9 @@ import {
 } from "lucide-react";
 
 import { requireOnboarded } from "@/lib/auth/context";
-import { signOut } from "@/lib/auth/actions";
 import { Button } from "@/components/ui/button";
 import { DeleteAccountButton } from "@/components/account/delete-account";
+import { SignOutButton } from "@/components/auth/sign-out-button";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 
 export const metadata = { title: "More" };
@@ -106,11 +106,8 @@ export default async function MorePage() {
         <ThemeToggle />
       </div>
 
-      <form action={signOut}>
-        <Button type="submit" variant="outline" className="w-full">
-          Sign out
-        </Button>
-      </form>
+      <SignOutButton className="w-full" />
+
 
       <div className="space-y-3 rounded-xl border border-destructive/40 p-4">
         <div>
