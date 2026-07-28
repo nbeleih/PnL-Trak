@@ -25,10 +25,12 @@ import {
   filterToPeriod,
 } from "@/lib/analytics/metrics";
 import { formatPnl, formatPercent, pnlToneClass } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import { AccountFilter } from "@/components/account/account-filter";
+import { LinkPendingMark } from "@/components/brand/link-pending-mark";
 import { WeekendToggle } from "@/components/calendar/weekend-toggle";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 
 export const metadata = { title: "Dashboard" };
@@ -211,6 +213,12 @@ export default async function DashboardPage({
   const days = computeDailySummaries(trades);
   const periodTrades = filterToPeriod(trades, periodPrefix);
   const perf = computePerformance(periodTrades);
+  // periodPnl and perf.netPnl are the same number by construction — both
+  // summations skip open and cancelled trades — so the total is stated once,
+  // in the hero, with the open count shown separately to explain the gap
+  // between it and periodTradeCount.
+  const openCount = periodTrades.filter((t) => t.outcome === "open").length;
+  const mixedCurrency = new Set(periodTrades.map((t) => t.currency)).size > 1;
 
   let periodPnl = 0;
   let periodTradeCount = 0;
@@ -304,31 +312,47 @@ export default async function DashboardPage({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
-          <p className={`text-sm tabular-nums ${pnlToneClass(periodPnl)}`}>
-            {periodTradeCount > 0
-              ? `${formatPnl(periodPnl, currency, locale)} · ${periodTradeCount} trade${periodTradeCount === 1 ? "" : "s"}`
-              : `No trades this ${view}`}
-            {accountName ? (
-              <span className="text-muted-foreground"> · {accountName}</span>
-            ) : null}
-          </p>
-        </div>
+        <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
+        {/*
+          Plain <Link className={buttonVariants(...)}> rather than <Button asChild>:
+          LinkPendingMark must be a real React descendant of <Link> for
+          useLinkStatus to see its context, and asChild routes the element
+          through Base UI's render prop, which can break that chain silently.
+        */}
         <div className="flex items-center gap-1">
-          <Button asChild variant="outline" size="icon" className="size-9 lg:size-8">
-            <Link href={href({ anchor: prevAnchor })} aria-label={`Previous ${view}`}>
+          <Link
+            href={href({ anchor: prevAnchor })}
+            aria-label={`Previous ${view}`}
+            className={cn(
+              buttonVariants({ variant: "outline", size: "icon" }),
+              "size-9 lg:size-8"
+            )}
+          >
+            <LinkPendingMark>
               <ChevronLeft className="size-4" aria-hidden />
-            </Link>
-          </Button>
-          <Button asChild variant="outline" size="sm" className="h-9 lg:h-8">
-            <Link href={href({ anchor: null })}>Today</Link>
-          </Button>
-          <Button asChild variant="outline" size="icon" className="size-9 lg:size-8">
-            <Link href={href({ anchor: nextAnchor })} aria-label={`Next ${view}`}>
+            </LinkPendingMark>
+          </Link>
+          <Link
+            href={href({ anchor: null })}
+            className={cn(
+              buttonVariants({ variant: "outline", size: "sm" }),
+              "h-9 lg:h-8"
+            )}
+          >
+            Today
+          </Link>
+          <Link
+            href={href({ anchor: nextAnchor })}
+            aria-label={`Next ${view}`}
+            className={cn(
+              buttonVariants({ variant: "outline", size: "icon" }),
+              "size-9 lg:size-8"
+            )}
+          >
+            <LinkPendingMark>
               <ChevronRight className="size-4" aria-hidden />
-            </Link>
-          </Button>
+            </LinkPendingMark>
+          </Link>
         </div>
       </div>
 
@@ -356,14 +380,60 @@ export default async function DashboardPage({
         </div>
       </div>
 
+      {/*
+        The period total, always visible — including when nothing has been
+        traded yet, where the old layout showed no figure at all. This is the
+        page's only raw currency total; every Stat below it is a derived ratio
+        or average, so the money lives here and the analysis lives there.
+      */}
+      <Card className="py-5 lg:py-6">
+        <CardContent className="flex flex-col gap-4 px-5 lg:flex-row lg:items-end lg:justify-between lg:gap-6 lg:px-6">
+          <div className="min-w-0">
+            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              Total P&amp;L
+            </p>
+            <p
+              className={`mt-1.5 text-3xl font-semibold leading-tight tabular-nums sm:text-4xl lg:text-5xl ${pnlToneClass(periodPnl)}`}
+            >
+              {formatPnl(periodPnl, currency, locale)}
+            </p>
+          </div>
+          <div className="shrink-0 text-sm text-muted-foreground lg:text-right">
+            {periodTradeCount === 0 ? (
+              <>
+                <p>No trades in this {view}.</p>
+                <Button asChild size="sm" variant="outline" className="mt-3">
+                  <Link href="/app/trades/new?mode=quick">Add a trade</Link>
+                </Button>
+              </>
+            ) : (
+              <>
+                <p className="tabular-nums">
+                  {perf.sampleSize} closed trade
+                  {perf.sampleSize === 1 ? "" : "s"}
+                  {openCount > 0 ? ` · ${openCount} open` : ""}
+                  {accountName ? ` · ${accountName}` : ""}
+                </p>
+                {openCount > 0 ? (
+                  // The total counts closed trades only, so say so rather than
+                  // letting the numbers appear not to add up.
+                  <p className="mt-0.5 text-xs">
+                    Open trades aren&apos;t included in the total.
+                  </p>
+                ) : null}
+                {mixedCurrency ? (
+                  <p className="mt-0.5 text-xs text-amber-600 dark:text-amber-400">
+                    Mixed currencies — totalled as {currency}.
+                  </p>
+                ) : null}
+              </>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
       {perf.sampleSize > 0 ? (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
-          <Stat
-            label="Net P&L"
-            value={formatPnl(perf.netPnl, currency, locale)}
-            tone={pnlToneClass(perf.netPnl)}
-            hint={`${perf.sampleSize} closed trade${perf.sampleSize === 1 ? "" : "s"}`}
-          />
           <Stat
             label="Win rate"
             value={perf.winRate !== null ? formatPercent(perf.winRate) : "—"}
