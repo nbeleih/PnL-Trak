@@ -21,6 +21,11 @@ test("sign in, add a trade, see it, delete it", async ({ page }) => {
   await page.getByLabel("Symbol").click()
   await page.getByRole("option", { name: "USOIL" }).click()
   await page.getByLabel("Net P&L").fill("42.5")
+  // The amount is unsigned; the sign comes from the Win/Loss toggle.
+  await page
+    .getByRole("group", { name: "Win or loss" })
+    .getByRole("button", { name: "Win" })
+    .click()
   await page.getByLabel("Notes").fill("e2e test trade — safe to delete")
   await page.getByRole("button", { name: "Save trade" }).click()
 

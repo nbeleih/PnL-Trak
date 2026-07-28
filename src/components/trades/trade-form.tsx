@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useActionState, useState } from "react";
 
 import type { TradeActionState } from "@/lib/trades/actions";
+import type { PnlKindChoice } from "@/lib/import/review-validation";
 import { tradeSymbolValues } from "@/lib/trades/schema";
+import { WinLossToggle } from "@/components/trades/win-loss-toggle";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -35,11 +37,6 @@ const directionItems = {
   short: "Short",
   not_applicable: "N/A",
 };
-const pnlKindItems = {
-  signed: "+/- amount",
-  profit: "Profit of",
-  loss: "Loss of",
-};
 const followedRulesItems = {
   unset: "Not tracked",
   yes: "Yes",
@@ -47,6 +44,25 @@ const followedRulesItems = {
 };
 
 const symbolItems = Object.fromEntries(tradeSymbolValues.map((s) => [s, s]));
+
+/**
+ * Splits a stored, possibly-signed P&L into the two things the UI shows: an
+ * unsigned amount and a Win/Loss choice. Editing a −70 trade therefore opens
+ * on "70" with Loss lit, never on a minus sign the user has to notice.
+ * Zero is breakeven, so it leaves the side unchosen.
+ */
+function splitPnl(value: string | undefined): {
+  amount: string;
+  kind: PnlKindChoice;
+} {
+  const amount = Number(value);
+  if (!value || !Number.isFinite(amount))
+    return { amount: value ?? "", kind: "" };
+  return {
+    amount: String(Math.abs(amount)),
+    kind: amount === 0 ? "" : amount > 0 ? "profit" : "loss",
+  };
+}
 
 export type TradeFormDefaults = Partial<{
   tradeDate: string;
@@ -95,6 +111,13 @@ export function TradeForm({
 }: Props) {
   const [state, formAction, pending] = useActionState(action, initialState);
   const [showAdvanced, setShowAdvanced] = useState(mode === "full");
+  // P&L is the one controlled pair in this form: the amount stays unsigned and
+  // the sign lives in the toggle, so both have to move together. State also
+  // survives the form's remount on an error round trip.
+  const [pnl, setPnl] = useState(() => splitPnl(baseDefaults.pnlAmount));
+  // Nothing to pick for a breakeven 0, so only a non-zero amount demands a side.
+  const sideMissing =
+    pnl.kind === "" && pnl.amount !== "" && Number(pnl.amount) !== 0;
 
   // After an error/warning round trip, React resets the form; the action
   // echoes what was typed so nothing the user entered is lost.
@@ -183,30 +206,38 @@ export function TradeForm({
       <div className="space-y-2">
         <Label htmlFor="pnlAmount">Net P&L</Label>
         <div className="flex gap-2">
-          <Select name="pnlKind" items={pnlKindItems} defaultValue="signed">
-            <SelectTrigger className="w-32 shrink-0" aria-label="P&L sign">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="signed">+/- amount</SelectItem>
-              <SelectItem value="profit">Profit of</SelectItem>
-              <SelectItem value="loss">Loss of</SelectItem>
-            </SelectContent>
-          </Select>
+          <WinLossToggle
+            value={pnl.kind}
+            onChange={(kind) => setPnl((p) => ({ ...p, kind }))}
+            invalid={sideMissing}
+            label="Win or loss"
+          />
           <Input
             id="pnlAmount"
             name="pnlAmount"
             type="number"
             step="0.01"
+            min="0"
             inputMode="decimal"
             required
             placeholder="0.00"
-            defaultValue={defaults.pnlAmount}
+            value={pnl.amount}
+            onChange={(e) => setPnl((p) => ({ ...p, amount: e.target.value }))}
           />
         </div>
-        <p className="text-xs text-muted-foreground">
-          Enter the net amount after fees. “Loss of 70” saves as −70.
-        </p>
+        {/* An unset side only reaches the action on a 0 amount, where "signed"
+            passes the breakeven through unchanged. */}
+        <input type="hidden" name="pnlKind" value={pnl.kind || "signed"} />
+        {sideMissing ? (
+          <p role="alert" className="text-xs text-destructive">
+            Pick Win or Loss for this trade.
+          </p>
+        ) : (
+          <p className="text-xs text-muted-foreground">
+            Enter the net amount after fees, then pick Win or Loss — no minus
+            sign needed.
+          </p>
+        )}
       </div>
 
       <div className="space-y-2">
@@ -448,7 +479,12 @@ export function TradeForm({
       ) : null}
 
       <div className="sticky bottom-20 flex gap-3 bg-background/95 py-2 lg:bottom-0 lg:py-3">
-        <Button type="submit" size="lg" className="flex-1" disabled={pending}>
+        <Button
+          type="submit"
+          size="lg"
+          className="flex-1"
+          disabled={pending || sideMissing}
+        >
           {pending ? "Saving…" : submitLabel}
         </Button>
         <Button type="button" size="lg" variant="outline" asChild>
