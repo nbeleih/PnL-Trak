@@ -40,10 +40,16 @@ const VIEWS: { key: View; label: string }[] = [
   { key: "year", label: "Year" },
 ];
 
-type Tab = "calendar" | "trades";
+/**
+ * Two presentations of the same period: a grid or a list. Deliberately not
+ * called "Trades" — the sidebar already has a Trades section (the full,
+ * filterable history), and reusing the word here implies they go to the
+ * same place.
+ */
+type Tab = "calendar" | "list";
 const TABS: { key: Tab; label: string }[] = [
   { key: "calendar", label: "Calendar" },
-  { key: "trades", label: "Trades" },
+  { key: "list", label: "List" },
 ];
 
 function weekStartIndex(pref: string): 0 | 1 | 6 {
@@ -132,7 +138,7 @@ export default async function DashboardPage({
   )
     ? (params.view as View)
     : "month";
-  const tab: Tab = params.tab === "trades" ? "trades" : "calendar";
+  const tab: Tab = params.tab === "list" ? "list" : "calendar";
 
   const now = TZDate.tz(tz);
   const todayKey = format(now, "yyyy-MM-dd");
@@ -444,7 +450,7 @@ export default async function DashboardPage({
         ))}
       </div>
 
-      {tab === "trades" ? (
+      {tab === "list" ? (
         tradeRows.length === 0 ? (
           <div className="rounded-xl border border-dashed p-10 text-center">
             <p className="font-medium">No trades in this {view}</p>
