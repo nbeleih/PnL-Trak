@@ -14,12 +14,35 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
+  applicationName: "PnL Trak",
   title: {
     default: "PnL Trak",
     template: "%s · PnL Trak",
   },
   description: "Mobile-first trading journal with an AI analyst.",
+  // favicon.ico, icon.svg and apple-icon.png are wired up automatically from
+  // the app/ file conventions; opengraph-image.tsx supplies the share card.
+  openGraph: {
+    type: "website",
+    siteName: "PnL Trak",
+    title: "PnL Trak",
+    description: "Mobile-first trading journal with an AI analyst.",
+    url: siteUrl,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "PnL Trak",
+    description: "Mobile-first trading journal with an AI analyst.",
+  },
+  appleWebApp: {
+    capable: true,
+    title: "PnL Trak",
+    statusBarStyle: "black-translucent",
+  },
 };
 
 export const viewport: Viewport = {

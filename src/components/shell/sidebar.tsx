@@ -19,6 +19,7 @@ import {
 
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { Logo } from "@/components/brand/logo";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 
 type NavItem = {
@@ -111,8 +112,8 @@ export function Sidebar({ displayName, email }: Props) {
   return (
     <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r bg-background lg:flex">
       <div className="flex items-center px-5 pb-4 pt-5">
-        <Link href="/app/dashboard" className="text-lg font-semibold tracking-tight">
-          PnL Trak
+        <Link href="/app/dashboard" aria-label="PnL Trak — Dashboard">
+          <Logo size="md" aria-hidden />
         </Link>
       </div>
 

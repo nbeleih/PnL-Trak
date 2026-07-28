@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { Sparkles, Wand2, ShieldCheck } from "lucide-react";
 
+import { Logo } from "@/components/brand/logo";
+
 const POINTS = [
   { icon: Wand2, label: "Natural-language trade entry" },
   { icon: Sparkles, label: "An AI analyst grounded in your own data" },
@@ -64,23 +66,8 @@ export default function AuthLayout({
           />
         </svg>
 
-        <Link
-          href="/"
-          className="relative z-10 flex items-center gap-2 text-lg font-semibold tracking-tight"
-        >
-          <span className="flex size-6 items-center justify-center rounded-md bg-emerald-400 text-[oklch(0.17_0.028_162)]">
-            <svg viewBox="0 0 24 24" className="size-4" aria-hidden>
-              <path
-                d="M4 16l5-5 4 3 7-8"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </span>
-          PnL Trak
+        <Link href="/" className="relative z-10 inline-flex" aria-label="PnL Trak">
+          <Logo tone="onDark" size="md" aria-hidden />
         </Link>
 
         <div className="relative z-10 max-w-md space-y-6">
@@ -117,23 +104,8 @@ export default function AuthLayout({
       {/* Form column */}
       <main className="flex flex-col px-6 py-8 sm:px-10">
         <div className="mb-10 lg:hidden">
-          <Link
-            href="/"
-            className="flex items-center gap-2 text-lg font-semibold tracking-tight"
-          >
-            <span className="flex size-6 items-center justify-center rounded-md bg-primary text-primary-foreground">
-              <svg viewBox="0 0 24 24" className="size-4" aria-hidden>
-                <path
-                  d="M4 16l5-5 4 3 7-8"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            </span>
-            PnL Trak
+          <Link href="/" className="inline-flex" aria-label="PnL Trak">
+            <Logo size="md" aria-hidden />
           </Link>
         </div>
         <div className="flex flex-1 items-center justify-center">
