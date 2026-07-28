@@ -63,7 +63,11 @@ function SelectContent({
   sideOffset = 4,
   align = "center",
   alignOffset = 0,
-  alignItemWithTrigger = true,
+  // Base UI defaults this to true, which overlaps the popup on the trigger to
+  // line the selected item up with the value text (macOS-native behavior) and
+  // ignores side/align entirely. Long lists then open far up the page. Anchor
+  // below the trigger instead; opt back in per-instance for short lists.
+  alignItemWithTrigger = false,
   ...props
 }: SelectPrimitive.Popup.Props &
   Pick<
