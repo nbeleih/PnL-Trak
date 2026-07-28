@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ArrowLeft } from "lucide-react";
 
 import { requireOnboarded } from "@/lib/auth/context";
 import { createClient } from "@/lib/supabase/server";
@@ -169,6 +170,12 @@ export default async function ImportDetailPage({
   return (
     <div className="space-y-6 lg:mx-auto lg:w-full lg:max-w-3xl">
       <div>
+        <Button asChild variant="ghost" size="sm" className="-ml-2 mb-1">
+          <Link href="/app/import">
+            <ArrowLeft className="size-4" aria-hidden />
+            AI bulk entry
+          </Link>
+        </Button>
         <h1 className="text-xl font-semibold tracking-tight">
           Review extracted trades
         </h1>
