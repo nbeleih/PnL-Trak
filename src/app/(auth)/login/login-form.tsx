@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useActionState } from "react";
+import { useActionState, useEffect, useState } from "react";
 
 import { login, type AuthState } from "@/lib/auth/actions";
 import { GoogleButton } from "@/components/auth/google-button";
+import { Turnstile, TURNSTILE_ENABLED } from "@/components/auth/turnstile";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -17,6 +18,16 @@ export function LoginForm() {
   const next = searchParams.get("next") ?? undefined;
   const oauthFailed = searchParams.get("error") === "oauth";
   const [state, formAction, pending] = useActionState(login, initialState);
+  const [captchaToken, setCaptchaToken] = useState("");
+  const [captchaKey, setCaptchaKey] = useState(0);
+
+  // Turnstile tokens are single-use; get a fresh one after a failed submit.
+  useEffect(() => {
+    if (state.error) {
+      setCaptchaToken("");
+      setCaptchaKey((k) => k + 1);
+    }
+  }, [state]);
 
   return (
     <div className="space-y-6">
@@ -76,12 +87,21 @@ export function LoginForm() {
             className="h-11"
           />
         </div>
+        {TURNSTILE_ENABLED ? (
+          <Turnstile key={captchaKey} onVerify={setCaptchaToken} />
+        ) : null}
+        <input type="hidden" name="captchaToken" value={captchaToken} />
         {state.error ? (
           <p role="alert" className="text-sm text-destructive">
             {state.error}
           </p>
         ) : null}
-        <Button type="submit" size="lg" className="w-full" disabled={pending}>
+        <Button
+          type="submit"
+          size="lg"
+          className="w-full"
+          disabled={pending || (TURNSTILE_ENABLED && !captchaToken)}
+        >
           {pending ? "Signing in…" : "Sign in"}
         </Button>
       </form>

@@ -36,8 +36,15 @@ export async function login(
     return { error: parsed.error.issues[0].message }
   }
 
+  const captchaToken = formData.get("captchaToken")
   const supabase = await createClient()
-  const { error } = await supabase.auth.signInWithPassword(parsed.data)
+  const { error } = await supabase.auth.signInWithPassword({
+    ...parsed.data,
+    options:
+      typeof captchaToken === "string" && captchaToken
+        ? { captchaToken }
+        : undefined,
+  })
   if (error) {
     return { error: "Invalid email or password." }
   }
@@ -60,10 +67,16 @@ export async function signup(
     return { error: parsed.error.issues[0].message }
   }
 
+  const captchaToken = formData.get("captchaToken")
   const supabase = await createClient()
   const { data, error } = await supabase.auth.signUp({
     ...parsed.data,
-    options: { emailRedirectTo: `${await siteUrl()}/auth/confirm` },
+    options: {
+      emailRedirectTo: `${await siteUrl()}/auth/confirm`,
+      ...(typeof captchaToken === "string" && captchaToken
+        ? { captchaToken }
+        : {}),
+    },
   })
   if (error) {
     return { error: error.message }
@@ -89,9 +102,13 @@ export async function forgotPassword(
     return { error: parsed.error.issues[0].message }
   }
 
+  const captchaToken = formData.get("captchaToken")
   const supabase = await createClient()
   await supabase.auth.resetPasswordForEmail(parsed.data.email, {
     redirectTo: `${await siteUrl()}/auth/confirm?next=/reset-password`,
+    ...(typeof captchaToken === "string" && captchaToken
+      ? { captchaToken }
+      : {}),
   })
 
   // Always report success so the form cannot be used to probe accounts.

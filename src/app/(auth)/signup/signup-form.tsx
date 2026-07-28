@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useEffect, useState } from "react";
 
 import { signup, type AuthState } from "@/lib/auth/actions";
 import { GoogleButton } from "@/components/auth/google-button";
+import { Turnstile, TURNSTILE_ENABLED } from "@/components/auth/turnstile";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,6 +14,16 @@ const initialState: AuthState = { error: null };
 
 export function SignupForm() {
   const [state, formAction, pending] = useActionState(signup, initialState);
+  const [captchaToken, setCaptchaToken] = useState("");
+  const [captchaKey, setCaptchaKey] = useState(0);
+
+  // Turnstile tokens are single-use; get a fresh one after a failed submit.
+  useEffect(() => {
+    if (state.error) {
+      setCaptchaToken("");
+      setCaptchaKey((k) => k + 1);
+    }
+  }, [state]);
 
   return (
     <div className="space-y-6">
@@ -74,7 +85,16 @@ export function SignupForm() {
             {state.message}
           </p>
         ) : null}
-        <Button type="submit" size="lg" className="w-full" disabled={pending}>
+        {TURNSTILE_ENABLED ? (
+          <Turnstile key={captchaKey} onVerify={setCaptchaToken} />
+        ) : null}
+        <input type="hidden" name="captchaToken" value={captchaToken} />
+        <Button
+          type="submit"
+          size="lg"
+          className="w-full"
+          disabled={pending || (TURNSTILE_ENABLED && !captchaToken)}
+        >
           {pending ? "Creating account…" : "Create account"}
         </Button>
       </form>
