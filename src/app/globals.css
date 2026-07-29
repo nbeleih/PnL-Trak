@@ -132,6 +132,33 @@
   html {
     @apply font-sans;
   }
+  /*
+   * iOS Safari sizes date/time inputs from their native control rather than
+   * their layout box, so inside a two-column grid the field spills past its
+   * track and sits on top of its neighbour. Dropping the native appearance
+   * makes them measure like any other input.
+   */
+  input[type="date"],
+  input[type="time"],
+  input[type="datetime-local"],
+  input[type="month"] {
+    -webkit-appearance: none;
+    appearance: none;
+    max-width: 100%;
+    min-height: 0;
+  }
+  input[type="date"]::-webkit-date-and-time-value,
+  input[type="time"]::-webkit-date-and-time-value,
+  input[type="datetime-local"]::-webkit-date-and-time-value {
+    text-align: left;
+    min-height: 0;
+  }
+  input[type="date"]::-webkit-datetime-edit,
+  input[type="time"]::-webkit-datetime-edit,
+  input[type="datetime-local"]::-webkit-datetime-edit {
+    padding: 0;
+    line-height: normal;
+  }
 }
 /**
  * PnL Trak loading mark — draws the equity curve on, holds, then wipes it off,

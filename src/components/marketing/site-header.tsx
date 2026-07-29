@@ -35,7 +35,8 @@ export function SiteHeader() {
   return (
     <header
       className={cn(
-        "sticky top-0 z-40 transition-colors duration-300",
+        // Edge-to-edge viewport: keep the bar itself clear of the status bar.
+        "sticky top-0 z-40 pt-[env(safe-area-inset-top)] transition-colors duration-300",
         scrolled
           ? "border-b border-border/70 bg-background/80 supports-backdrop-filter:backdrop-blur-md"
           : "border-b border-transparent bg-transparent"

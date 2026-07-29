@@ -102,7 +102,7 @@ export default function AuthLayout({
       </aside>
 
       {/* Form column */}
-      <main className="flex flex-col px-6 py-8 sm:px-10">
+      <main className="flex flex-col px-6 pb-8 pt-[calc(env(safe-area-inset-top)_+_2rem)] sm:px-10">
         <div className="mb-10 lg:hidden">
           <Link href="/" className="inline-flex" aria-label="PnL Trak">
             <Logo size="md" aria-hidden />
