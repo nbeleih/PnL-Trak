@@ -147,7 +147,11 @@ export async function updateKnowledgeEntry(
   await reindexEntry(ctx.workspace.id, existing.id, nextVersion, parsed.data)
 
   revalidatePath("/app/knowledge")
-  redirect(`/app/knowledge/${existing.id}?saved=1`)
+  revalidatePath(`/app/knowledge/${existing.id}`)
+  // Back to the list, like creating an entry does. Redirecting to this same
+  // edit page left the form sitting there unchanged, which reads as "nothing
+  // happened" even though the save went through.
+  redirect(`/app/knowledge?saved=1`)
 }
 
 export async function setKnowledgeEntryArchived(

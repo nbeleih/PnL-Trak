@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Suspense } from "react";
 
 import { requireOnboarded } from "@/lib/auth/context";
 import { listKnowledgeEntries } from "@/lib/knowledge/queries";
@@ -9,13 +10,19 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { KnowledgeFiltersBar } from "@/components/knowledge/knowledge-filters";
+import { SavedToast } from "./saved-toast";
 
 export const metadata = { title: "Knowledge base" };
 
 export default async function KnowledgePage({
   searchParams,
 }: {
-  searchParams: Promise<{ type?: string; q?: string; archived?: string }>;
+  searchParams: Promise<{
+    type?: string;
+    q?: string;
+    archived?: string;
+    saved?: string;
+  }>;
 }) {
   const params = await searchParams;
   await requireOnboarded();
@@ -28,6 +35,9 @@ export default async function KnowledgePage({
 
   return (
     <div className="space-y-4 lg:mx-auto lg:w-full lg:max-w-4xl">
+      <Suspense fallback={null}>
+        <SavedToast />
+      </Suspense>
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-xl font-semibold tracking-tight">
