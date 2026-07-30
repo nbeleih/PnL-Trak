@@ -2,7 +2,11 @@ import { notFound } from "next/navigation";
 
 import { requireOnboarded } from "@/lib/auth/context";
 import { updateTrade } from "@/lib/trades/actions";
-import { getTrade, listAccounts } from "@/lib/trades/queries";
+import {
+  getTrade,
+  listAccounts,
+  listTradeTaxonomyOptions,
+} from "@/lib/trades/queries";
 import { safeReturnPath } from "@/lib/nav/return-path";
 import { resolveUserSymbols } from "@/lib/trades/symbols";
 import { formatDate } from "@/lib/format";
@@ -28,9 +32,10 @@ export default async function EditTradePage({
   searchParams: Promise<{ from?: string }>;
 }) {
   const [{ tradeId }, { from }] = await Promise.all([params, searchParams]);
-  const [trade, accounts] = await Promise.all([
+  const [trade, accounts, taxonomy] = await Promise.all([
     getTrade(tradeId),
     listAccounts(),
+    listTradeTaxonomyOptions(),
   ]);
   if (!trade) notFound();
 
@@ -71,6 +76,7 @@ export default async function EditTradePage({
           exitTime: toTimeInput(trade.exit_time, tz),
           accountId: trade.account_id ?? undefined,
           setupName: primarySetup ?? "",
+          strategyName: trade.strategies?.name ?? "",
           notes: trade.notes ?? "",
           followedRules:
             trade.followed_rules === null
@@ -84,6 +90,8 @@ export default async function EditTradePage({
         }}
         accounts={accounts}
         symbols={resolveUserSymbols(ctx.preferences.symbols)}
+        setupOptions={taxonomy.setups}
+        strategyOptions={taxonomy.strategies}
         mode="full"
         submitLabel="Save changes"
         returnPath={safeReturnPath(from)}

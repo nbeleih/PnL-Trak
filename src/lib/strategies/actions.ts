@@ -99,6 +99,63 @@ export async function createSetup(
   return { error: null }
 }
 
+/**
+ * Promotes a knowledge-base definition into a real tag so it can be attached to
+ * trades and feed the dashboard. Same insert as the "Add strategy/setup" forms,
+ * but takes a bare name — the strategies page calls it straight from a button.
+ */
+export async function addStrategyFromDefinition(
+  name: string
+): Promise<StrategyActionState> {
+  const parsed = nameSchema.safeParse(name)
+  if (!parsed.success) return { error: parsed.error.issues[0].message }
+
+  const ctx = await getUserContext()
+  const supabase = await createClient()
+
+  const { error } = await supabase.from("strategies").insert({
+    workspace_id: ctx.workspace.id,
+    name: parsed.data,
+  })
+  if (error) {
+    return {
+      error:
+        error.code === "23505"
+          ? "A strategy with that name already exists."
+          : "Could not create the strategy.",
+    }
+  }
+
+  revalidatePath("/app/strategies")
+  return { error: null }
+}
+
+export async function addSetupFromDefinition(
+  name: string
+): Promise<StrategyActionState> {
+  const parsed = nameSchema.safeParse(name)
+  if (!parsed.success) return { error: parsed.error.issues[0].message }
+
+  const ctx = await getUserContext()
+  const supabase = await createClient()
+
+  const { error } = await supabase.from("trade_setups").insert({
+    workspace_id: ctx.workspace.id,
+    name: parsed.data,
+  })
+  if (error) {
+    return {
+      error:
+        error.code === "23505"
+          ? "A setup with that name already exists."
+          : "Could not create the setup.",
+    }
+  }
+
+  revalidatePath("/app/strategies")
+  return { error: null }
+}
+
 export async function setSetupArchived(
   setupId: string,
   archived: boolean
