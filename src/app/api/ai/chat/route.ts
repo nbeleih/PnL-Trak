@@ -13,26 +13,12 @@ import type { Json } from "@/lib/database.types"
 import { createClient } from "@/lib/supabase/server"
 import { resolveChatModel } from "@/lib/ai/providers"
 import { describeProviderError } from "@/lib/ai/errors"
+import { createRateLimiter } from "@/lib/ai/rate-limit"
 import { buildAnalystTools } from "@/lib/ai/tools"
 
 export const maxDuration = 60
 
-// Per-user sliding-window rate limit. In-memory: adequate for the small
-// group / single instance; swap for a durable store when scaling out.
-const RATE_LIMIT = 20
-const RATE_WINDOW_MS = 5 * 60 * 1000
-const requestLog = new Map<string, number[]>()
-
-function rateLimited(userId: string): boolean {
-  const now = Date.now()
-  const timestamps = (requestLog.get(userId) ?? []).filter(
-    (t) => now - t < RATE_WINDOW_MS
-  )
-  if (timestamps.length >= RATE_LIMIT) return true
-  timestamps.push(now)
-  requestLog.set(userId, timestamps)
-  return false
-}
+const chatLimiter = createRateLimiter({ limit: 20, windowMs: 5 * 60 * 1000 })
 
 function systemPrompt(ctx: UserContext): string {
   const today = format(TZDate.tz(ctx.preferences.timezone), "yyyy-MM-dd (EEEE)")
@@ -76,7 +62,7 @@ export async function POST(request: Request) {
   if (!ctx) {
     return Response.json({ error: "Not signed in." }, { status: 401 })
   }
-  if (rateLimited(ctx.userId)) {
+  if (chatLimiter.check(ctx.userId)) {
     return Response.json(
       { error: "Slow down a little — try again in a few minutes." },
       { status: 429 }

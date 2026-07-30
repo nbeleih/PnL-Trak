@@ -17,3 +17,19 @@ export const DEFAULT_CHAT_MODEL: Record<AiProviderName, string> = {
   openai: "gpt-5.1",
   anthropic: "claude-sonnet-5",
 }
+
+/**
+ * Speech-to-text is OpenAI-only, and deliberately not a
+ * Record<AiProviderName, string> like the chat models above: Anthropic ships
+ * no transcription API at all, and its prompt converter throws on any audio
+ * media type. Encoding "there is no Anthropic option" in the type is the
+ * point — a voice feature must never resolve to an Anthropic connection.
+ */
+export const TRANSCRIPTION_PROVIDER: AiProviderName = "openai"
+
+/**
+ * Cheapest accurate tier. The SDK maps it to response_format "json", so it
+ * returns no segments or duration — we only ever read `.text`, so that
+ * costs us nothing.
+ */
+export const DEFAULT_TRANSCRIPTION_MODEL = "gpt-4o-mini-transcribe"

@@ -4,6 +4,7 @@ import { ArrowLeft } from "lucide-react";
 
 import { requireOnboarded } from "@/lib/auth/context";
 import { createClient } from "@/lib/supabase/server";
+import { hasTranscriptionProvider } from "@/lib/ai/providers";
 import { formatPnl, pnlToneClass } from "@/lib/format";
 import { resolveUserSymbols } from "@/lib/trades/symbols";
 import { Badge } from "@/components/ui/badge";
@@ -42,20 +43,24 @@ export default async function ImportDetailPage({
   const ctx = await requireOnboarded();
   const supabase = await createClient();
 
-  const [{ data: importRow }, { data: recordRows }] = await Promise.all([
-    supabase
-      .from("natural_language_imports")
-      .select("id, source_text, status, error, parsed_result, created_at")
-      .eq("id", importId)
-      .eq("workspace_id", ctx.workspace.id)
-      .maybeSingle(),
-    supabase
-      .from("natural_language_import_records")
-      .select("id, record_index, parsed, status, trade_id, confidence")
-      .eq("import_id", importId)
-      .eq("workspace_id", ctx.workspace.id)
-      .order("record_index"),
-  ]);
+  const [{ data: importRow }, { data: recordRows }, voiceAvailable] =
+    await Promise.all([
+      supabase
+        .from("natural_language_imports")
+        .select("id, source_text, status, error, parsed_result, created_at")
+        .eq("id", importId)
+        .eq("workspace_id", ctx.workspace.id)
+        .maybeSingle(),
+      supabase
+        .from("natural_language_import_records")
+        .select("id, record_index, parsed, status, trade_id, confidence")
+        .eq("import_id", importId)
+        .eq("workspace_id", ctx.workspace.id)
+        .order("record_index"),
+      // A failed import re-renders the entry form below; someone recovering
+      // from a bad dictation should be able to re-dictate.
+      hasTranscriptionProvider(ctx),
+    ]);
   if (!importRow) notFound();
 
   const parsedMeta = (importRow.parsed_result ?? {}) as {
@@ -74,7 +79,10 @@ export default async function ImportDetailPage({
             Your original text is below — adjust it and try again.
           </p>
         </div>
-        <ImportForm defaultText={importRow.source_text} />
+        <ImportForm
+          defaultText={importRow.source_text}
+          voiceAvailable={voiceAvailable}
+        />
       </div>
     );
   }
