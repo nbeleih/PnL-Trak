@@ -3,6 +3,7 @@ import { format, parseISO } from "date-fns";
 
 import { requireOnboarded } from "@/lib/auth/context";
 import { createClient } from "@/lib/supabase/server";
+import { formatDate } from "@/lib/format";
 import { JournalForm } from "./journal-form";
 
 export const metadata = { title: "Daily journal" };
@@ -29,7 +30,7 @@ export default async function JournalPage({
       <div>
         <h1 className="text-xl font-semibold tracking-tight">Daily journal</h1>
         <p className="text-sm text-muted-foreground">
-          {format(parseISO(date), "EEEE, MMM d, yyyy")}
+          {`${format(parseISO(date), "EEEE")}, ${formatDate(date)}`}
         </p>
       </div>
       <JournalForm

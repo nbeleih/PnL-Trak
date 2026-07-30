@@ -5,6 +5,7 @@ import { updateTrade } from "@/lib/trades/actions";
 import { getTrade, listAccounts } from "@/lib/trades/queries";
 import { safeReturnPath } from "@/lib/nav/return-path";
 import { resolveUserSymbols } from "@/lib/trades/symbols";
+import { formatDate } from "@/lib/format";
 import { TradeForm } from "@/components/trades/trade-form";
 
 export const metadata = { title: "Edit trade" };
@@ -46,7 +47,7 @@ export default async function EditTradePage({
       <div>
         <h1 className="text-xl font-semibold tracking-tight">Edit trade</h1>
         <p className="text-sm text-muted-foreground">
-          {trade.symbol} · {trade.trade_date}
+          {trade.symbol} · {formatDate(trade.trade_date)}
         </p>
       </div>
       <TradeForm

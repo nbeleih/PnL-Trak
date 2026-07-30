@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import { requireOnboarded } from "@/lib/auth/context";
 import { listTrades } from "@/lib/trades/queries";
-import { formatPnl, pnlToneClass } from "@/lib/format";
+import { formatDate, formatPnl, pnlToneClass } from "@/lib/format";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { TradeFiltersBar } from "@/components/trades/trade-filters";
@@ -107,7 +107,7 @@ export default async function TradesPage({
                       </Badge>
                     </div>
                     <p className="mt-0.5 truncate text-sm text-muted-foreground">
-                      {trade.trade_date}
+                      {formatDate(trade.trade_date)}
                       {setup ? ` · ${setup}` : ""}
                       {trade.notes ? ` · ${trade.notes}` : ""}
                     </p>

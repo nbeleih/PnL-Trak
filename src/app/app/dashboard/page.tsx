@@ -24,7 +24,13 @@ import {
   computePerformance,
   filterToPeriod,
 } from "@/lib/analytics/metrics";
-import { formatPnl, formatPercent, pnlToneClass } from "@/lib/format";
+import {
+  formatDate,
+  formatDateNoYear,
+  formatPnl,
+  formatPercent,
+  pnlToneClass,
+} from "@/lib/format";
 import { withReturnPath } from "@/lib/nav/return-path";
 import { cn } from "@/lib/utils";
 import { AccountFilter } from "@/components/account/account-filter";
@@ -182,7 +188,7 @@ export default async function DashboardPage({
     rangeEnd = endOfWeek(anchorDate, { weekStartsOn });
     prevAnchor = format(addDays(anchorDate, -7), "yyyy-MM-dd");
     nextAnchor = format(addDays(anchorDate, 7), "yyyy-MM-dd");
-    title = `${format(rangeStart, "MMM d")} – ${format(rangeEnd, "MMM d, yyyy")}`;
+    title = `${formatDateNoYear(rangeStart)} – ${formatDate(rangeEnd)}`;
     periodPrefix = null;
   } else if (view === "year") {
     rangeStart = new TZDate(`${format(anchorDate, "yyyy")}-01-01T00:00:00`, tz);
@@ -552,7 +558,7 @@ export default async function DashboardPage({
                         : trade.direction}
                     </Badge>
                     <p className="text-xs text-muted-foreground">
-                      {trade.trade_date}
+                      {formatDate(trade.trade_date)}
                     </p>
                   </div>
                   <span
@@ -648,7 +654,7 @@ export default async function DashboardPage({
                 <Link
                   key={key}
                   href={dayHref(key)}
-                  aria-label={`${format(date, "MMMM d")}: ${stateLabel}${day ? `, ${day.tradeCount} trades` : ""}`}
+                  aria-label={`${formatDate(date)}: ${stateLabel}${day ? `, ${day.tradeCount} trades` : ""}`}
                   className={`flex flex-col rounded-lg border p-1.5 text-left transition-colors hover:bg-accent active:bg-accent ${
                     view === "week"
                       ? "min-h-28 lg:min-h-40 lg:p-3"
@@ -658,7 +664,7 @@ export default async function DashboardPage({
                   }`}
                 >
                   <span className="text-xs font-medium">
-                    {view === "week" ? format(date, "d MMM") : format(date, "d")}
+                    {view === "week" ? formatDateNoYear(date) : format(date, "d")}
                   </span>
                   {day && hasTrades ? (
                     <span className="mt-auto">
@@ -720,7 +726,7 @@ export default async function DashboardPage({
                           ) : null}
                         </p>
                         <p className="text-xs text-muted-foreground">
-                          {format(date, "MMM d")}
+                          {formatDateNoYear(date)}
                           {hasTrades && day
                             ? ` · ${day.tradeCount} trade${day.tradeCount === 1 ? "" : "s"}`
                             : ""}

@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 
 import { requireOnboarded } from "@/lib/auth/context";
 import { getTrade } from "@/lib/trades/queries";
-import { formatPnl, formatMoney, pnlToneClass } from "@/lib/format";
+import { formatDate, formatPnl, formatMoney, pnlToneClass } from "@/lib/format";
 import {
   returnLabel,
   safeReturnPath,
@@ -71,7 +71,7 @@ export default async function TradeDetailPage({
               {outcomeLabels[trade.outcome] ?? trade.outcome}
             </Badge>
           </div>
-          <p className="text-sm text-muted-foreground">{trade.trade_date}</p>
+          <p className="text-sm text-muted-foreground">{formatDate(trade.trade_date)}</p>
         </div>
         <span
           className={`text-2xl font-semibold tabular-nums ${pnlToneClass(trade.net_pnl)}`}

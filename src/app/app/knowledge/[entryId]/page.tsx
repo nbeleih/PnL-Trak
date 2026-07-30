@@ -1,9 +1,9 @@
 import { notFound } from "next/navigation";
-import { format, parseISO } from "date-fns";
 
 import { requireOnboarded } from "@/lib/auth/context";
 import { updateKnowledgeEntry } from "@/lib/knowledge/actions";
 import { getKnowledgeEntry } from "@/lib/knowledge/queries";
+import { formatDateTime } from "@/lib/format";
 import {
   knowledgeEntryTypeLabels,
   type KnowledgeEntryType,
@@ -70,7 +70,7 @@ export default async function KnowledgeEntryPage({
               <li key={version.version} className="space-y-1 p-4">
                 <p className="text-xs text-muted-foreground">
                   v{version.version} ·{" "}
-                  {format(parseISO(version.created_at), "MMM d, yyyy HH:mm")}
+                  {formatDateTime(version.created_at)}
                 </p>
                 <p className="text-sm font-medium">{version.title}</p>
                 <p className="line-clamp-3 whitespace-pre-wrap text-sm text-muted-foreground">

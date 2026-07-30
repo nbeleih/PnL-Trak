@@ -3,6 +3,7 @@ import Link from "next/link";
 import { requireOnboarded } from "@/lib/auth/context";
 import { createClient } from "@/lib/supabase/server";
 import { resolveChatModel } from "@/lib/ai/providers";
+import { formatDate } from "@/lib/format";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ImportForm } from "@/components/import/import-form";
@@ -71,7 +72,7 @@ export default async function ImportPage() {
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm">{item.source_text}</p>
                     <p className="text-xs text-muted-foreground">
-                      {item.created_at.slice(0, 10)}
+                      {formatDate(item.created_at)}
                     </p>
                   </div>
                   <Badge

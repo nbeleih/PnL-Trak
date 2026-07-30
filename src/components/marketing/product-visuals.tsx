@@ -332,11 +332,11 @@ export function ImportMock() {
 
 // One trading week. Each entry: label + net P&L + trade count.
 const WEEK_DAYS = [
-  { day: "Mon", date: "Mar 2", pnl: 120, trades: 3 },
-  { day: "Tue", date: "Mar 3", pnl: -60, trades: 2 },
-  { day: "Wed", date: "Mar 4", pnl: 240, trades: 4 },
-  { day: "Thu", date: "Mar 5", pnl: 90, trades: 1 },
-  { day: "Fri", date: "Mar 6", pnl: -35, trades: 2 },
+  { day: "Mon", date: "03/02", pnl: 120, trades: 3 },
+  { day: "Tue", date: "03/03", pnl: -60, trades: 2 },
+  { day: "Wed", date: "03/04", pnl: 240, trades: 4 },
+  { day: "Thu", date: "03/05", pnl: 90, trades: 1 },
+  { day: "Fri", date: "03/06", pnl: -35, trades: 2 },
 ];
 
 export function WeekViewMock() {
