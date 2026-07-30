@@ -5,7 +5,7 @@ import { format, parseISO } from "date-fns";
 import { requireOnboarded } from "@/lib/auth/context";
 import { createClient } from "@/lib/supabase/server";
 import { computePerformance } from "@/lib/analytics/metrics";
-import { formatPnl, pnlToneClass } from "@/lib/format";
+import { formatDate, formatPnl, pnlToneClass } from "@/lib/format";
 import { safeReturnPath, withReturnPath } from "@/lib/nav/return-path";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -60,7 +60,7 @@ export default async function DayPage({
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-xl font-semibold tracking-tight">
-            {format(parseISO(date), "EEEE, MMM d, yyyy")}
+            {`${format(parseISO(date), "EEEE")}, ${formatDate(date)}`}
           </h1>
           <p
             className={`text-sm font-medium tabular-nums ${pnlToneClass(perf.netPnl)}`}
