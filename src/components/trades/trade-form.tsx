@@ -10,6 +10,7 @@ import { ManageSymbolsLink } from "@/components/trades/manage-symbols-link";
 import { WinLossToggle } from "@/components/trades/win-loss-toggle";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { TagCombobox } from "@/components/ui/tag-combobox";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -98,6 +99,14 @@ type Props = {
   accounts: { id: string; name: string }[];
   /** The user's configured instruments, from Preferences. */
   symbols: string[];
+  /**
+   * Setup / strategy names to suggest, merged from the tag tables and the
+   * knowledge base. Free text is still allowed — these only prefill the
+   * dropdown so existing names (and knowledge-base definitions) are one tap
+   * away instead of retyped.
+   */
+  setupOptions?: string[];
+  strategyOptions?: string[];
   mode: "quick" | "full";
   submitLabel: string;
   /**
@@ -115,6 +124,8 @@ export function TradeForm({
   defaults: baseDefaults,
   accounts,
   symbols,
+  setupOptions = [],
+  strategyOptions = [],
   mode,
   submitLabel,
   returnPath = null,
@@ -264,14 +275,38 @@ export function TradeForm({
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="setupName">Setup</Label>
-        <Input
+        <Label htmlFor="setupName">
+          Setup{" "}
+          <span className="font-normal text-muted-foreground">(optional)</span>
+        </Label>
+        <TagCombobox
           id="setupName"
           name="setupName"
-          maxLength={80}
+          options={setupOptions}
+          defaultValue={defaults.setupName ?? ""}
           placeholder="e.g. A+ Long, Liquidity Sweep"
-          defaultValue={defaults.setupName}
         />
+        <p className="text-xs text-muted-foreground">
+          The specific pattern you took. Pick one you&apos;ve used before or
+          defined in your knowledge base — or type a new one.
+        </p>
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="strategyName">
+          Strategy{" "}
+          <span className="font-normal text-muted-foreground">(optional)</span>
+        </Label>
+        <TagCombobox
+          id="strategyName"
+          name="strategyName"
+          options={strategyOptions}
+          defaultValue={defaults.strategyName ?? ""}
+          placeholder="e.g. ICT 2022 model"
+        />
+        <p className="text-xs text-muted-foreground">
+          The overall playbook this trade belongs to — it groups your setups.
+        </p>
       </div>
 
       {accounts.length > 0 ? (
@@ -451,16 +486,6 @@ export function TradeForm({
               defaultValue={defaults.confidence}
             />
           </div>
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="strategyName">Strategy</Label>
-          <Input
-            id="strategyName"
-            name="strategyName"
-            maxLength={80}
-            placeholder="e.g. ICT 2022 model"
-            defaultValue={defaults.strategyName}
-          />
         </div>
         <div className="space-y-2">
           <Label htmlFor="followedRules">Followed your rules?</Label>

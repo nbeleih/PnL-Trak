@@ -7,7 +7,7 @@ export const metadata = { title: "New knowledge entry" };
 export default async function NewKnowledgeEntryPage({
   searchParams,
 }: {
-  searchParams: Promise<{ type?: string }>;
+  searchParams: Promise<{ type?: string; title?: string }>;
 }) {
   await requireOnboarded();
   const params = await searchParams;
@@ -24,7 +24,7 @@ export default async function NewKnowledgeEntryPage({
         action={createKnowledgeEntry}
         defaults={{
           entryType: params.type ?? "setup_definition",
-          title: "",
+          title: params.title ?? "",
           body: "",
           exampleUsage: "",
           tags: "",

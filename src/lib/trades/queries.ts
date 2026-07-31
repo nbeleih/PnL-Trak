@@ -6,6 +6,8 @@ import { isKnownSymbol } from "@/lib/trades/symbols"
 
 export type TradeWithSetups = Tables<"trades"> & {
   trade_setup_links: { is_primary: boolean; trade_setups: { id: string; name: string } | null }[]
+  /** Present only where the query embeds it (e.g. the edit form). */
+  strategies?: { name: string } | null
 }
 
 export type TradeFilters = {
@@ -82,13 +84,85 @@ export async function getTrade(tradeId: string) {
 
   const { data } = await supabase
     .from("trades")
-    .select("*, trade_setup_links(is_primary, trade_setups(id, name))")
+    .select(
+      "*, trade_setup_links(is_primary, trade_setups(id, name)), strategies(name)"
+    )
     .eq("id", tradeId)
     .eq("workspace_id", ctx.workspace.id)
     .is("deleted_at", null)
     .maybeSingle()
 
   return data as TradeWithSetups | null
+}
+
+/**
+ * Deduplicates names case-insensitively, keeping the first-seen casing, then
+ * sorts them so the picker order is stable.
+ */
+function mergeNames(...groups: (string | null | undefined)[][]): string[] {
+  const seen = new Map<string, string>()
+  for (const group of groups) {
+    for (const raw of group) {
+      const name = raw?.trim()
+      if (!name) continue
+      const key = name.toLowerCase()
+      if (!seen.has(key)) seen.set(key, name)
+    }
+  }
+  return [...seen.values()].sort((a, b) =>
+    a.localeCompare(b, undefined, { sensitivity: "base" })
+  )
+}
+
+/**
+ * The names a trade can be tagged with, drawn from BOTH places the user thinks
+ * of as "my setups / my strategies": the tag tables that drive analytics, and
+ * the knowledge-base definitions that teach the AI. Merging them here is what
+ * makes a strategy typed into the knowledge base selectable on the trade form —
+ * and because saving a trade upserts the matching tag by name, picking one
+ * unifies the two sides automatically.
+ */
+export async function listTradeTaxonomyOptions(): Promise<{
+  setups: string[]
+  strategies: string[]
+}> {
+  const ctx = await getUserContext()
+  const supabase = await createClient()
+
+  const [setupsRes, strategiesRes, defsRes] = await Promise.all([
+    supabase
+      .from("trade_setups")
+      .select("name")
+      .eq("workspace_id", ctx.workspace.id)
+      .is("archived_at", null),
+    supabase
+      .from("strategies")
+      .select("name")
+      .eq("workspace_id", ctx.workspace.id)
+      .is("archived_at", null),
+    supabase
+      .from("knowledge_entries")
+      .select("title, entry_type")
+      .eq("workspace_id", ctx.workspace.id)
+      .is("archived_at", null)
+      .in("entry_type", ["setup_definition", "strategy_overview"]),
+  ])
+
+  const defs = defsRes.data ?? []
+  return {
+    setups: mergeNames(
+      (setupsRes.data ?? []).map((r) => r.name),
+      defs
+        .filter((d) => d.entry_type === "setup_definition")
+        .map((d) => d.title)
+    ),
+    strategies: mergeNames(
+      (strategiesRes.data ?? []).map((r) => r.name),
+      defs
+        .filter((d) => d.entry_type === "strategy_overview")
+        .map((d) => d.title)
+    ),
+  }
 }
 
 export async function listAccounts() {
