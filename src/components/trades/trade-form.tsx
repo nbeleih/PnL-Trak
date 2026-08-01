@@ -6,6 +6,7 @@ import { ChevronUp } from "lucide-react";
 
 import type { TradeActionState } from "@/lib/trades/actions";
 import type { PnlKindChoice } from "@/lib/import/review-validation";
+import { NO_ACCOUNT } from "@/lib/trades/accounts";
 import { ManageSymbolsLink } from "@/components/trades/manage-symbols-link";
 import { WinLossToggle } from "@/components/trades/win-loss-toggle";
 import { Button } from "@/components/ui/button";
@@ -312,10 +313,19 @@ export function TradeForm({
       {accounts.length > 0 ? (
         <div className="space-y-2">
           <Label htmlFor="accountId">Account</Label>
+          {/*
+            The caller resolves the default (the account being filtered, else
+            the workspace default). Falling back to NO_ACCOUNT rather than
+            accounts[0] matters on the edit form: a trade with no account would
+            otherwise silently adopt the oldest one the next time it was saved.
+          */}
           <Select
             name="accountId"
-            items={Object.fromEntries(accounts.map((a) => [a.id, a.name]))}
-            defaultValue={defaults.accountId ?? accounts[0]?.id}
+            items={{
+              ...Object.fromEntries(accounts.map((a) => [a.id, a.name])),
+              [NO_ACCOUNT]: "No account",
+            }}
+            defaultValue={defaults.accountId ?? NO_ACCOUNT}
           >
             <SelectTrigger id="accountId" className="w-full">
               <SelectValue placeholder="Select account" />
@@ -326,6 +336,7 @@ export function TradeForm({
                   {a.name}
                 </SelectItem>
               ))}
+              <SelectItem value={NO_ACCOUNT}>No account</SelectItem>
             </SelectContent>
           </Select>
         </div>

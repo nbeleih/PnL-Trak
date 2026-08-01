@@ -1314,7 +1314,7 @@ export type Database = {
     }
     Functions: {
       confirm_nl_import: {
-        Args: { p_import_id: string; p_records: Json }
+        Args: { p_import_id: string; p_records: Json; p_account_id?: string }
         Returns: Json
       }
       delete_own_account: { Args: Record<string, never>; Returns: undefined }

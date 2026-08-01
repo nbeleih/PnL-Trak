@@ -111,7 +111,16 @@ export const confirmRecordSchema = z.object({
 })
 
 export const confirmPayloadSchema = z
-  .object({ records: z.array(confirmRecordSchema).min(1).max(50) })
+  .object({
+    records: z.array(confirmRecordSchema).min(1).max(50),
+    /**
+     * Batch-level: every trade in this import lands on this account. A dictated
+     * session is one account, and per-record ids would mean validating N of
+     * them inside the RPC's loop. Nullable because a workspace may have no
+     * accounts, and because "No account" stays a deliberate choice.
+     */
+    accountId: z.uuid().nullable().optional().default(null),
+  })
   .refine((payload) => payload.records.some((r) => r.include), {
     message: "Select at least one trade to save",
   })

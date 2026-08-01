@@ -1,5 +1,6 @@
 import { z } from "zod"
 
+import { NO_ACCOUNT } from "@/lib/trades/accounts"
 import { isKnownSymbol } from "@/lib/trades/symbols"
 
 /**
@@ -51,7 +52,16 @@ export const tradeFormSchema = z.object({
   positionSize: optionalNumber,
   entryTime: z.string().max(30).optional(),
   exitTime: z.string().max(30).optional(),
-  accountId: z.uuid().optional().or(z.literal("").transform(() => undefined)),
+  // "" is the field never having rendered (a workspace with no accounts);
+  // NO_ACCOUNT is the user explicitly choosing not to assign one. Both mean
+  // account_id stays null — but only the second is a deliberate choice, and
+  // conflating them is what let the edit form silently reassign trades.
+  accountId: z
+    .union([z.uuid(), z.literal(""), z.literal(NO_ACCOUNT)])
+    .optional()
+    .transform((value) =>
+      value && value !== NO_ACCOUNT ? value : undefined
+    ),
   setupName: z.string().trim().max(80).optional(),
   strategyName: z.string().trim().max(80).optional(),
   notes: z.string().max(10_000).optional(),

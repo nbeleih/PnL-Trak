@@ -53,6 +53,18 @@ async function main() {
   if (!membership) throw new Error("User has no workspace.")
   const ws = membership.workspace_id
 
+  // Seeded trades used to leave account_id null, which hid every one of them
+  // behind any account filter (`.eq` never matches NULL). Same precedence as
+  // defaultAccountId() in src/lib/trades/accounts.ts and migration 0018.
+  const { data: accounts } = await admin
+    .from("trading_accounts")
+    .select("id")
+    .eq("workspace_id", ws)
+    .is("archived_at", null)
+    .order("is_default", { ascending: false })
+    .order("created_at")
+  const accountId = accounts?.[0]?.id ?? null
+
   // Strategy + setups
   const { data: strategy } = await admin
     .from("strategies")
@@ -115,6 +127,7 @@ async function main() {
       .insert({
         workspace_id: ws,
         created_by: user.id,
+        account_id: accountId,
         trade_date: isoDaysAgo(t.d),
         symbol: t.sym,
         direction: t.dir,

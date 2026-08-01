@@ -1,8 +1,15 @@
 import Link from "next/link";
 
 import { requireOnboarded } from "@/lib/auth/context";
-import { listTrades } from "@/lib/trades/queries";
+import {
+  accountParam,
+  countUnassignedTrades,
+  listAccounts,
+  listTrades,
+  resolveAccountScope,
+} from "@/lib/trades/queries";
 import { formatDate, formatPnl, pnlToneClass } from "@/lib/format";
+import { AccountFilter } from "@/components/account/account-filter";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { TradeFiltersBar } from "@/components/trades/trade-filters";
@@ -27,18 +34,27 @@ export default async function TradesPage({
     symbol?: string;
     direction?: string;
     outcome?: string;
+    account?: string;
     page?: string;
   }>;
 }) {
   const params = await searchParams;
   const ctx = await requireOnboarded();
   const page = Number.parseInt(params.page ?? "1", 10) || 1;
-  const { trades, total, pageSize } = await listTrades({
-    symbol: params.symbol,
-    direction: params.direction,
-    outcome: params.outcome,
-    page,
-  });
+
+  const accounts = await listAccounts();
+  const scope = resolveAccountScope(params.account, accounts);
+
+  const [{ trades, total, pageSize }, unassignedTotal] = await Promise.all([
+    listTrades({
+      symbol: params.symbol,
+      direction: params.direction,
+      outcome: params.outcome,
+      account: scope,
+      page,
+    }),
+    countUnassignedTrades(),
+  ]);
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
   return (
@@ -62,20 +78,35 @@ export default async function TradesPage({
         </div>
       </div>
 
-      <TradeFiltersBar
-        defaults={{
-          symbol: params.symbol ?? "",
-          direction: params.direction ?? "all",
-          outcome: params.outcome ?? "all",
-        }}
-        symbols={resolveUserSymbols(ctx.preferences.symbols)}
-      />
+      <div className="flex flex-wrap items-center gap-2">
+        <TradeFiltersBar
+          defaults={{
+            symbol: params.symbol ?? "",
+            direction: params.direction ?? "all",
+            outcome: params.outcome ?? "all",
+          }}
+          symbols={resolveUserSymbols(ctx.preferences.symbols)}
+        />
+        {/*
+          Filtering to Unassigned here is how a stray trade gets fixed: find
+          them in this list, open one, and set its account.
+        */}
+        <AccountFilter
+          accounts={accounts}
+          value={accountParam(scope) ?? ""}
+          unassignedCount={unassignedTotal}
+          className="h-9 w-40"
+        />
+      </div>
 
       {trades.length === 0 ? (
         <div className="rounded-xl border border-dashed p-10 text-center">
           <p className="font-medium">No trades found</p>
           <p className="mt-1 text-sm text-muted-foreground">
-            {params.symbol || params.direction || params.outcome
+            {params.symbol ||
+            params.direction ||
+            params.outcome ||
+            params.account
               ? "Try clearing the filters."
               : "Log your first trade to start building your edge."}
           </p>
