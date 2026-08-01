@@ -177,4 +177,31 @@ describe("confirmPayloadSchema", () => {
       }).success
     ).toBe(false)
   })
+
+  describe("accountId", () => {
+    const parse = (accountId: unknown) =>
+      confirmPayloadSchema.safeParse({ records: [valid], accountId })
+
+    it("accepts an account uuid", () => {
+      const id = "f77d1f5a-a325-4b09-a611-34fcfda3ee8e"
+      const result = parse(id)
+      expect(result.success && result.data.accountId).toBe(id)
+    })
+
+    it("accepts an explicit null for a deliberately unassigned import", () => {
+      const result = parse(null)
+      expect(result.success && result.data.accountId).toBeNull()
+    })
+
+    it("defaults to null when omitted", () => {
+      // Keeps older clients — and workspaces with no accounts — valid.
+      const result = confirmPayloadSchema.safeParse({ records: [valid] })
+      expect(result.success && result.data.accountId).toBeNull()
+    })
+
+    it("rejects a non-uuid, which would error the RPC", () => {
+      expect(parse("unassigned").success).toBe(false)
+      expect(parse("").success).toBe(false)
+    })
+  })
 })

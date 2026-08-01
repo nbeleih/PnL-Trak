@@ -56,3 +56,31 @@ test("calendar renders with weekend toggle honored", async ({ page }) => {
   const headers = page.locator("text=/^(Mon|Tue|Wed|Thu|Fri)$/")
   await expect(headers.first()).toBeVisible()
 })
+
+/**
+ * The regression this suite exists for: picking an account used to drop every
+ * trade whose account_id was null — which was most of them, because the AI
+ * bulk-entry RPC never set one. All of the demo user's trades belong to a
+ * single account, so selecting it must not change the count.
+ */
+test("filtering by account keeps the calendar's trades", async ({ page }) => {
+  await page.goto("/login")
+  await page.getByLabel("Email").fill(EMAIL)
+  await page.getByLabel("Password", { exact: true }).fill(PASSWORD)
+  await page.getByRole("button", { name: "Sign in" }).click()
+  await expect(page).toHaveURL(/\/app\/dashboard/)
+
+  const total = page.getByText(/closed trades?/)
+  await expect(total).toBeVisible()
+  const before = await total.innerText()
+
+  const filter = page.getByLabel("Filter by trading account")
+  await filter.click()
+  await page.getByRole("option", { name: "Demo Futures Account" }).click()
+
+  await expect(page).toHaveURL(/account=[0-9a-f-]{36}/)
+  await expect(page.getByText(/closed trades?/)).toHaveText(before)
+  // Nothing is hidden, so the "some trades aren't assigned" warning must not
+  // fire — it appearing here would mean the backfill missed rows.
+  await expect(page.getByText(/aren't assigned to an account/)).toHaveCount(0)
+})

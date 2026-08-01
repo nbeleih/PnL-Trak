@@ -3,7 +3,13 @@ import { format } from "date-fns";
 
 import { requireOnboarded } from "@/lib/auth/context";
 import { createTrade } from "@/lib/trades/actions";
-import { listAccounts, listTradeTaxonomyOptions } from "@/lib/trades/queries";
+import {
+  NO_ACCOUNT,
+  defaultAccountId,
+  listAccounts,
+  listTradeTaxonomyOptions,
+  resolveAccountScope,
+} from "@/lib/trades/queries";
 import { safeReturnPath } from "@/lib/nav/return-path";
 import { resolveUserSymbols } from "@/lib/trades/symbols";
 import { TradeForm } from "@/components/trades/trade-form";
@@ -13,7 +19,12 @@ export const metadata = { title: "New trade" };
 export default async function NewTradePage({
   searchParams,
 }: {
-  searchParams: Promise<{ mode?: string; date?: string; from?: string }>;
+  searchParams: Promise<{
+    mode?: string;
+    date?: string;
+    from?: string;
+    account?: string;
+  }>;
 }) {
   const [ctx, accounts, taxonomy, params] = await Promise.all([
     requireOnboarded(),
@@ -32,6 +43,17 @@ export default async function NewTradePage({
       ? params.date
       : today;
 
+  // Whatever the user was filtered to wins; otherwise the workspace default.
+  // Resolved here rather than in the form so the client component doesn't have
+  // to import the server-only query module.
+  const scope = resolveAccountScope(params.account, accounts);
+  const accountId =
+    scope.kind === "account"
+      ? scope.id
+      : scope.kind === "unassigned"
+        ? NO_ACCOUNT
+        : defaultAccountId(accounts);
+
   return (
     <div className="space-y-6 lg:mx-auto lg:w-full lg:max-w-2xl">
       <div>
@@ -46,7 +68,7 @@ export default async function NewTradePage({
       </div>
       <TradeForm
         action={createTrade}
-        defaults={{ tradeDate }}
+        defaults={{ tradeDate, accountId }}
         accounts={accounts}
         symbols={resolveUserSymbols(ctx.preferences.symbols)}
         setupOptions={taxonomy.setups}

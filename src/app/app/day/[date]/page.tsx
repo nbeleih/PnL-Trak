@@ -5,6 +5,12 @@ import { format, parseISO } from "date-fns";
 import { requireOnboarded } from "@/lib/auth/context";
 import { createClient } from "@/lib/supabase/server";
 import { computePerformance } from "@/lib/analytics/metrics";
+import {
+  accountParam,
+  listAccounts,
+  listTradesForDate,
+  resolveAccountScope,
+} from "@/lib/trades/queries";
 import { formatDate, formatPnl, pnlToneClass } from "@/lib/format";
 import { safeReturnPath, withReturnPath } from "@/lib/nav/return-path";
 import { Badge } from "@/components/ui/badge";
@@ -17,9 +23,11 @@ export default async function DayPage({
   searchParams,
 }: {
   params: Promise<{ date: string }>;
-  searchParams: Promise<{ from?: string }>;
+  // `account` scopes the figures the same way the calendar cell that linked
+  // here was scoped; without it this page's total contradicts that cell.
+  searchParams: Promise<{ from?: string; account?: string }>;
 }) {
-  const [{ date }, { from }] = await Promise.all([params, searchParams]);
+  const [{ date }, { from, account }] = await Promise.all([params, searchParams]);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) notFound();
 
   // The calendar the user came from, so both the Calendar button and anything
@@ -31,16 +39,18 @@ export default async function DayPage({
   const locale = ctx.preferences.number_locale;
   const currency = ctx.preferences.default_currency;
 
-  const [tradesRes, journalRes] = await Promise.all([
-    supabase
-      .from("trades")
-      .select(
-        "id, symbol, direction, outcome, net_pnl, currency, notes, r_multiple, followed_rules, trade_date"
-      )
-      .eq("workspace_id", ctx.workspace.id)
-      .eq("trade_date", date)
-      .is("deleted_at", null)
-      .order("created_at"),
+  const accounts = await listAccounts();
+  const scope = resolveAccountScope(account, accounts);
+  const scopeParam = accountParam(scope);
+  const accountName =
+    scope.kind === "unassigned"
+      ? "Unassigned"
+      : scope.kind === "account"
+        ? accounts.find((a) => a.id === scope.id)?.name
+        : undefined;
+
+  const [trades, journalRes] = await Promise.all([
+    listTradesForDate(date, scope),
     supabase
       .from("daily_journals")
       .select("*")
@@ -49,7 +59,6 @@ export default async function DayPage({
       .maybeSingle(),
   ]);
 
-  const trades = tradesRes.data ?? [];
   const journal = journalRes.data;
   const perf = computePerformance(
     trades.map((t) => ({ ...t, trade_date: date }))
@@ -68,6 +77,7 @@ export default async function DayPage({
             {perf.sampleSize > 0
               ? `${formatPnl(perf.netPnl, currency, locale)} · ${perf.sampleSize} closed trade${perf.sampleSize === 1 ? "" : "s"}`
               : "No closed trades"}
+            {accountName ? ` · ${accountName}` : ""}
           </p>
         </div>
         <Button asChild variant="outline" size="sm">
@@ -79,7 +89,9 @@ export default async function DayPage({
         <Button asChild size="sm">
           <Link
             href={withReturnPath(
-              `/app/trades/new?mode=quick&date=${date}`,
+              `/app/trades/new?mode=quick&date=${date}${
+                scopeParam ? `&account=${scopeParam}` : ""
+              }`,
               calendarHref
             )}
           >

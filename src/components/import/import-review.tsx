@@ -12,6 +12,7 @@ import {
   type PnlKindChoice,
 } from "@/lib/import/review-validation";
 import { normalizePnl } from "@/lib/analytics/metrics";
+import { NO_ACCOUNT } from "@/lib/trades/accounts";
 import { tradeDirectionValues, tradeOutcomeValues } from "@/lib/trades/schema";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -84,6 +85,9 @@ type Props = {
   importWarnings: string[];
   /** The user's configured instruments, from Preferences. */
   symbols: string[];
+  accounts: { id: string; name: string }[];
+  /** Resolved by the caller: the workspace's default account, if any. */
+  defaultAccountId: string | null;
 };
 
 export function ImportReview({
@@ -92,10 +96,15 @@ export function ImportReview({
   unresolvedQuestions,
   importWarnings,
   symbols,
+  accounts,
+  defaultAccountId,
 }: Props) {
   const symbolItems = Object.fromEntries(symbols.map((s) => [s, s]));
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  // Batch-level: this import used to leave account_id null on every row, which
+  // made the imported trades invisible under any account filter.
+  const [accountId, setAccountId] = useState(defaultAccountId ?? NO_ACCOUNT);
   const [edits, setEdits] = useState<EditableRecord[]>(() =>
     records.map((record) => ({
       // Duplicates start unchecked so they need an explicit opt-in.
@@ -159,6 +168,7 @@ export function ImportReview({
           setupName: edit.setupName,
           notes: edit.notes,
         })),
+        accountId: accountId === NO_ACCOUNT ? null : accountId,
       });
       if (result.error) {
         toast.error(result.error);
@@ -189,6 +199,42 @@ export function ImportReview({
           ))}
         </div>
       )}
+
+      {/*
+        Above the records, not in the footer: it governs everything below it,
+        so it has to be read before the user starts scrolling through trades.
+      */}
+      {accounts.length > 0 ? (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border p-4">
+          <Label htmlFor="import-account" className="shrink-0">
+            Save to account
+          </Label>
+          <Select
+            items={{
+              ...Object.fromEntries(accounts.map((a) => [a.id, a.name])),
+              [NO_ACCOUNT]: "No account",
+            }}
+            value={accountId}
+            onValueChange={(next) => setAccountId(next ?? NO_ACCOUNT)}
+          >
+            <SelectTrigger id="import-account" className="w-56">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {accounts.map((a) => (
+                <SelectItem key={a.id} value={a.id}>
+                  {a.name}
+                </SelectItem>
+              ))}
+              <SelectItem value={NO_ACCOUNT}>No account</SelectItem>
+            </SelectContent>
+          </Select>
+          <p className="w-full text-xs text-muted-foreground">
+            Applies to every trade in this import. You can change it per trade
+            afterwards.
+          </p>
+        </div>
+      ) : null}
 
       {records.map((record, index) => {
         const edit = edits[index];

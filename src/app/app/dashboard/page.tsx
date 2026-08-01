@@ -15,9 +15,12 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { requireOnboarded } from "@/lib/auth/context";
 import {
+  UNASSIGNED_ACCOUNT,
+  accountParam,
+  countUnassignedTrades,
   listAccounts,
   listTradesForRange,
-  resolveAccountId,
+  resolveAccountScope,
 } from "@/lib/trades/queries";
 import {
   computeDailySummaries,
@@ -207,14 +210,25 @@ export default async function DashboardPage({
   }
 
   const accounts = await listAccounts();
-  const accountId = resolveAccountId(params.account, accounts);
-  const accountName = accounts.find((a) => a.id === accountId)?.name;
+  const scope = resolveAccountScope(params.account, accounts);
+  const scopeParam = accountParam(scope);
+  const accountName =
+    scope.kind === "unassigned"
+      ? "Unassigned"
+      : scope.kind === "account"
+        ? accounts.find((a) => a.id === scope.id)?.name
+        : undefined;
 
-  const trades = await listTradesForRange(
-    format(rangeStart, "yyyy-MM-dd"),
-    format(rangeEnd, "yyyy-MM-dd"),
-    accountId
-  );
+  const rangeFrom = format(rangeStart, "yyyy-MM-dd");
+  const rangeTo = format(rangeEnd, "yyyy-MM-dd");
+  // The two counts answer different questions: the total decides whether
+  // "Unassigned" belongs in the dropdown at all, the ranged one drives the
+  // notice below — trades hidden from the period actually on screen.
+  const [trades, unassignedTotal, unassignedInRange] = await Promise.all([
+    listTradesForRange(rangeFrom, rangeTo, scope),
+    countUnassignedTrades(),
+    countUnassignedTrades({ from: rangeFrom, to: rangeTo }),
+  ]);
   // The grid wants every fetched day (neighbouring months render greyed out);
   // the statistics and the trades tab want only the period itself.
   const days = computeDailySummaries(trades);
@@ -246,7 +260,7 @@ export default async function DashboardPage({
     const merged: Record<string, string | null | undefined> = {
       view,
       anchor,
-      account: accountId,
+      account: scopeParam,
       tab: tab === "calendar" ? undefined : tab,
       ...overrides,
     };
@@ -259,8 +273,24 @@ export default async function DashboardPage({
   }
 
   // Day cells hand the calendar's exact state along, so anything reached from
-  // a day — including a trade added there — can come back to this view.
-  const dayHref = (key: string) => withReturnPath(`/app/day/${key}`, href());
+  // a day — including a trade added there — can come back to this view. The
+  // account rides on the path itself, not just the return link, or the day's
+  // total would contradict the cell that was clicked.
+  const dayHref = (key: string) =>
+    withReturnPath(
+      scopeParam ? `/app/day/${key}?account=${scopeParam}` : `/app/day/${key}`,
+      href()
+    );
+
+  // Adding a trade while filtered should attribute it to the account you are
+  // looking at — otherwise it lands elsewhere and vanishes from the very view
+  // you added it in.
+  const newTradeHref = withReturnPath(
+    scopeParam
+      ? `/app/trades/new?mode=quick&account=${scopeParam}`
+      : "/app/trades/new?mode=quick",
+    href()
+  );
 
   // ---------- day cells (week + month) ----------
   const cells: Date[] = [];
@@ -384,12 +414,43 @@ export default async function DashboardPage({
           ))}
         </div>
         <div className="flex items-center gap-3">
-          <AccountFilter accounts={accounts} value={accountId ?? ""} />
+          <AccountFilter
+            accounts={accounts}
+            value={scopeParam ?? ""}
+            unassignedCount={unassignedTotal}
+          />
           {view !== "year" && tab === "calendar" ? (
             <WeekendToggle show={showWeekends} />
           ) : null}
         </div>
       </div>
+
+      {/*
+        Filtering to an account uses `.eq("account_id", …)`, which never matches
+        NULL — so a trade with no account silently disappears from every figure
+        below. Saying so is the whole point: the dropdown option is only
+        somewhere to look once you already suspect something is missing.
+      */}
+      {scope.kind === "account" && unassignedInRange > 0 ? (
+        <p className="rounded-lg border border-amber-500/50 bg-amber-500/10 px-3 py-2 text-sm">
+          {unassignedInRange} trade{unassignedInRange === 1 ? "" : "s"} in this{" "}
+          {view} {unassignedInRange === 1 ? "isn't" : "aren't"} assigned to an
+          account, so {unassignedInRange === 1 ? "it isn't" : "they aren't"}{" "}
+          counted here.{" "}
+          <Link
+            href={href({ account: UNASSIGNED_ACCOUNT })}
+            className="font-medium underline underline-offset-4"
+          >
+            Show unassigned
+          </Link>
+        </p>
+      ) : null}
+      {scope.kind === "unassigned" ? (
+        <p className="rounded-lg border bg-muted px-3 py-2 text-sm text-muted-foreground">
+          Trades that aren&apos;t assigned to any trading account. Open one and
+          edit it to assign it.
+        </p>
+      ) : null}
 
       {/*
         The period total, always visible — including when nothing has been
@@ -414,7 +475,7 @@ export default async function DashboardPage({
               <>
                 <p>No trades in this {view}.</p>
                 <Button asChild size="sm" variant="outline" className="mt-3">
-                  <Link href="/app/trades/new?mode=quick">Add a trade</Link>
+                  <Link href={newTradeHref}>Add a trade</Link>
                 </Button>
               </>
             ) : (
@@ -539,7 +600,7 @@ export default async function DashboardPage({
               Use the arrows above to look at another {view}.
             </p>
             <Button asChild className="mt-4">
-              <Link href="/app/trades/new?mode=quick">Add a trade</Link>
+              <Link href={newTradeHref}>Add a trade</Link>
             </Button>
           </div>
         ) : (

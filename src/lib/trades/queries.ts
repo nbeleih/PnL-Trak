@@ -1,8 +1,21 @@
 import { getUserContext } from "@/lib/auth/context"
 import { createClient } from "@/lib/supabase/server"
 import type { Tables } from "@/lib/database.types"
+import type { AccountScope } from "@/lib/trades/accounts"
 import { tradeDirectionValues, tradeOutcomeValues } from "@/lib/trades/schema"
 import { isKnownSymbol } from "@/lib/trades/symbols"
+
+// Re-exported so server callers can pull the scope helpers and the queries that
+// consume them from one place; the canonical definitions live in accounts.ts
+// because AccountFilter is a client component and this module is server-only.
+export {
+  NO_ACCOUNT,
+  UNASSIGNED_ACCOUNT,
+  accountParam,
+  defaultAccountId,
+  resolveAccountScope,
+  type AccountScope,
+} from "@/lib/trades/accounts"
 
 export type TradeWithSetups = Tables<"trades"> & {
   trade_setup_links: { is_primary: boolean; trade_setups: { id: string; name: string } | null }[]
@@ -16,7 +29,8 @@ export type TradeFilters = {
   symbol?: string
   direction?: string
   outcome?: string
-  accountId?: string
+  /** Defaults to every account, unassigned trades included. */
+  account?: AccountScope
   page?: number
 }
 
@@ -62,7 +76,10 @@ export async function listTrades(filters: TradeFilters = {}) {
       filters.outcome as (typeof tradeOutcomeValues)[number]
     )
   }
-  if (filters.accountId) query = query.eq("account_id", filters.accountId)
+  // Same three-way semantics as listTradesForRange; see AccountScope.
+  const account = filters.account
+  if (account?.kind === "account") query = query.eq("account_id", account.id)
+  else if (account?.kind === "unassigned") query = query.is("account_id", null)
 
   const page = Math.max(1, filters.page ?? 1)
   const fromIdx = (page - 1) * TRADES_PAGE_SIZE
@@ -178,27 +195,15 @@ export async function listAccounts() {
 }
 
 /**
- * Resolves an `?account=` search param to an account id the caller actually
- * owns, or undefined for "all accounts". Checking membership (rather than
- * just UUID shape) keeps a stale bookmark or hand-edited URL from either
- * erroring the query or silently showing an empty period.
- */
-export function resolveAccountId(
-  param: string | undefined,
-  accounts: { id: string }[]
-): string | undefined {
-  if (!param || param === "all") return undefined
-  return accounts.some((account) => account.id === param) ? param : undefined
-}
-
-/**
- * `accountId` undefined means every account *including* trades that were
- * never assigned to one — those are only ever visible under "all".
+ * `{ kind: "all" }` spans every account *including* trades that were never
+ * assigned to one; `{ kind: "unassigned" }` shows only those. `.eq` on a
+ * nullable column silently drops the NULLs, which is exactly why "unassigned"
+ * needs its own `.is(…, null)` branch rather than a magic id.
  */
 export async function listTradesForRange(
   from: string,
   to: string,
-  accountId?: string
+  scope: AccountScope = { kind: "all" }
 ) {
   const ctx = await getUserContext()
   const supabase = await createClient()
@@ -212,9 +217,59 @@ export async function listTradesForRange(
     .gte("trade_date", from)
     .lte("trade_date", to)
 
-  if (accountId) query = query.eq("account_id", accountId)
+  if (scope.kind === "account") query = query.eq("account_id", scope.id)
+  else if (scope.kind === "unassigned") query = query.is("account_id", null)
 
   const { data, error } = await query.order("trade_date")
   if (error) throw error
   return data ?? []
+}
+
+/** The day view's trades. Same account semantics as `listTradesForRange`. */
+export async function listTradesForDate(
+  date: string,
+  scope: AccountScope = { kind: "all" }
+) {
+  const ctx = await getUserContext()
+  const supabase = await createClient()
+  let query = supabase
+    .from("trades")
+    .select(
+      "id, symbol, direction, outcome, net_pnl, currency, notes, r_multiple, followed_rules, trade_date"
+    )
+    .eq("workspace_id", ctx.workspace.id)
+    .eq("trade_date", date)
+    .is("deleted_at", null)
+
+  if (scope.kind === "account") query = query.eq("account_id", scope.id)
+  else if (scope.kind === "unassigned") query = query.is("account_id", null)
+
+  const { data } = await query.order("created_at")
+  return data ?? []
+}
+
+/**
+ * How many trades the account filter would hide. `head: true` so this costs a
+ * count rather than rows. Range-less answers "does Unassigned belong in the
+ * dropdown at all"; ranged drives the calendar's notice.
+ */
+export async function countUnassignedTrades(range?: {
+  from: string
+  to: string
+}) {
+  const ctx = await getUserContext()
+  const supabase = await createClient()
+  let query = supabase
+    .from("trades")
+    .select("id", { count: "exact", head: true })
+    .eq("workspace_id", ctx.workspace.id)
+    .is("deleted_at", null)
+    .is("account_id", null)
+
+  if (range) {
+    query = query.gte("trade_date", range.from).lte("trade_date", range.to)
+  }
+
+  const { count } = await query
+  return count ?? 0
 }

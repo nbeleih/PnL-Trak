@@ -259,6 +259,22 @@ export async function confirmImport(
   const supabase = await createClient()
 
   const included = parsed.data.records.filter((record) => record.include)
+  const accountId = parsed.data.accountId ?? null
+
+  // The same guard buildTradeRow applies: foreign keys don't enforce
+  // cross-table workspace consistency. The RPC re-checks this inside the
+  // transaction; this is the friendly error.
+  if (accountId) {
+    const { data: account } = await supabase
+      .from("trading_accounts")
+      .select("id")
+      .eq("id", accountId)
+      .eq("workspace_id", ctx.workspace.id)
+      .is("archived_at", null)
+      .maybeSingle()
+    if (!account) return { error: "Unknown trading account." }
+  }
+
   const rpcRecords = included.map((record) => ({
     recordId: record.recordId,
     trade: {
@@ -276,6 +292,7 @@ export async function confirmImport(
   const { data, error } = await supabase.rpc("confirm_nl_import", {
     p_import_id: idParse.data,
     p_records: rpcRecords as Json,
+    p_account_id: accountId ?? undefined,
   })
   if (error) {
     return {

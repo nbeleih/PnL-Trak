@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { hasTranscriptionProvider } from "@/lib/ai/providers";
 import { formatPnl, pnlToneClass } from "@/lib/format";
 import { resolveUserSymbols } from "@/lib/trades/symbols";
+import { defaultAccountId, listAccounts } from "@/lib/trades/queries";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -43,7 +44,7 @@ export default async function ImportDetailPage({
   const ctx = await requireOnboarded();
   const supabase = await createClient();
 
-  const [{ data: importRow }, { data: recordRows }, voiceAvailable] =
+  const [{ data: importRow }, { data: recordRows }, voiceAvailable, accounts] =
     await Promise.all([
       supabase
         .from("natural_language_imports")
@@ -60,6 +61,7 @@ export default async function ImportDetailPage({
       // A failed import re-renders the entry form below; someone recovering
       // from a bad dictation should be able to re-dictate.
       hasTranscriptionProvider(ctx),
+      listAccounts(),
     ]);
   if (!importRow) notFound();
 
@@ -201,6 +203,8 @@ export default async function ImportDetailPage({
         unresolvedQuestions={parsedMeta.unresolvedQuestions ?? []}
         importWarnings={parsedMeta.warnings ?? []}
         symbols={resolveUserSymbols(ctx.preferences.symbols)}
+        accounts={accounts}
+        defaultAccountId={defaultAccountId(accounts) ?? null}
       />
     </div>
   );
