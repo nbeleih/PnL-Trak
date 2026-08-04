@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { TZDate } from "@date-fns/tz";
 import {
   addDays,
@@ -37,6 +38,10 @@ import {
 import { withReturnPath } from "@/lib/nav/return-path";
 import { cn } from "@/lib/utils";
 import { AccountFilter } from "@/components/account/account-filter";
+import {
+  CollapsibleStats,
+  STATS_COLLAPSED_COOKIE,
+} from "@/components/dashboard/collapsible-stats";
 import { LinkPendingMark } from "@/components/brand/link-pending-mark";
 import { WeekendToggle } from "@/components/calendar/weekend-toggle";
 import { Badge } from "@/components/ui/badge";
@@ -68,6 +73,22 @@ function weekStartIndex(pref: string): 0 | 1 | 6 {
   if (pref === "sunday") return 0;
   if (pref === "saturday") return 6;
   return 1;
+}
+
+/**
+ * Builds a TZDate at local midnight in `tz` from a plain calendar string
+ * ("2026", "2026-09", or "2026-09-15"), constructed from date *components* so
+ * the result never depends on the server's own timezone.
+ *
+ * Passing the string straight to `new TZDate("2026-09-01T00:00:00", tz)` parses
+ * it in the server's zone first — UTC on our Lambda host — so midnight on the
+ * 1st lands at 8pm on the 31st in New York and every view renders a month
+ * early. It only looked correct in local dev because the dev machine's zone
+ * matches the user's. Components sidestep the parse entirely.
+ */
+function zonedDate(dateStr: string, tz: string): TZDate {
+  const [year, month = 1, day = 1] = dateStr.split("-").map(Number);
+  return new TZDate(year, month - 1, day, 0, 0, 0, tz);
 }
 
 function dayCellClasses(netPnl: number, tradeCount: number, open: boolean) {
@@ -144,6 +165,10 @@ export default async function DashboardPage({
   const locale = ctx.preferences.number_locale;
   const showWeekends = ctx.preferences.show_weekends;
   const weekStartsOn = weekStartIndex(ctx.preferences.week_starts_on);
+  // Remembered per browser so a user who collapses the numbers stays collapsed
+  // on their next visit (read here for a flash-free first paint).
+  const statsCollapsed =
+    (await cookies()).get(STATS_COLLAPSED_COOKIE)?.value === "1";
 
   const view: View = (["week", "month", "year"] as string[]).includes(
     params.view ?? ""
@@ -164,13 +189,13 @@ export default async function DashboardPage({
   let anchor: string | undefined;
   if (anchorParam) {
     if (view === "month" && /^\d{4}-\d{2}$/.test(anchorParam)) {
-      anchorDate = new TZDate(`${anchorParam}-01T00:00:00`, tz);
+      anchorDate = zonedDate(anchorParam, tz);
       anchor = anchorParam;
     } else if (view === "week" && /^\d{4}-\d{2}-\d{2}$/.test(anchorParam)) {
-      anchorDate = new TZDate(`${anchorParam}T00:00:00`, tz);
+      anchorDate = zonedDate(anchorParam, tz);
       anchor = anchorParam;
     } else if (view === "year" && /^\d{4}$/.test(anchorParam)) {
-      anchorDate = new TZDate(`${anchorParam}-01-01T00:00:00`, tz);
+      anchorDate = zonedDate(anchorParam, tz);
       anchor = anchorParam;
     }
   }
@@ -194,8 +219,8 @@ export default async function DashboardPage({
     title = `${formatDateNoYear(rangeStart)} – ${formatDate(rangeEnd)}`;
     periodPrefix = null;
   } else if (view === "year") {
-    rangeStart = new TZDate(`${format(anchorDate, "yyyy")}-01-01T00:00:00`, tz);
-    rangeEnd = new TZDate(`${format(anchorDate, "yyyy")}-12-31T00:00:00`, tz);
+    rangeStart = zonedDate(format(anchorDate, "yyyy"), tz);
+    rangeEnd = zonedDate(`${format(anchorDate, "yyyy")}-12-31`, tz);
     prevAnchor = format(addYears(anchorDate, -1), "yyyy");
     nextAnchor = format(addYears(anchorDate, 1), "yyyy");
     title = format(anchorDate, "yyyy");
@@ -312,7 +337,7 @@ export default async function DashboardPage({
     view === "year"
       ? Array.from({ length: 12 }, (_, i) => {
           const prefix = `${format(anchorDate, "yyyy")}-${String(i + 1).padStart(2, "0")}`;
-          const monthStart = new TZDate(`${prefix}-01T00:00:00`, tz);
+          const monthStart = zonedDate(prefix, tz);
           const monthEnd = endOfMonth(monthStart);
           const gridStart = startOfWeek(monthStart, { weekStartsOn });
           const gridEnd = endOfWeek(monthEnd, { weekStartsOn });
@@ -452,11 +477,12 @@ export default async function DashboardPage({
         </p>
       ) : null}
 
+      <CollapsibleStats defaultCollapsed={statsCollapsed}>
       {/*
-        The period total, always visible — including when nothing has been
-        traded yet, where the old layout showed no figure at all. This is the
-        page's only raw currency total; every Stat below it is a derived ratio
-        or average, so the money lives here and the analysis lives there.
+        The period total — the page's only raw currency total; every Stat below
+        it is a derived ratio or average, so the money lives here and the
+        analysis lives there. Both sit inside the collapsible section so a user
+        who wants a calmer dashboard can hide the numbers entirely.
       */}
       <Card className="py-5 lg:py-6">
         <CardContent className="flex flex-col gap-4 px-5 lg:flex-row lg:items-end lg:justify-between lg:gap-6 lg:px-6">
@@ -577,6 +603,7 @@ export default async function DashboardPage({
           directional, not conclusive.
         </p>
       ) : null}
+      </CollapsibleStats>
 
       <div className="flex gap-1 rounded-lg bg-muted p-1 lg:w-fit" role="tablist">
         {TABS.map((t) => (
