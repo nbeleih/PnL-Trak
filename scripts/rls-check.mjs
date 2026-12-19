@@ -22,16 +22,20 @@ for (const line of (() => {
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL
 const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
 const A = {
-  email: process.env.RLS_USER_A ?? "pnltrak.demo.user@gmail.com",
-  password: process.env.RLS_PASS_A ?? "demo-password-123",
+  email: process.env.RLS_USER_A,
+  password: process.env.RLS_PASS_A,
 }
 const B = {
-  email: process.env.RLS_USER_B ?? "pnltrak.rls.check@gmail.com",
-  password: process.env.RLS_PASS_B ?? "rls-check-password-123",
+  email: process.env.RLS_USER_B,
+  password: process.env.RLS_PASS_B,
 }
 
 if (!url || !anon) {
   console.error("Missing Supabase env vars.")
+  process.exit(1)
+}
+if (!A.email || !A.password || !B.email || !B.password) {
+  console.error("Set RLS_USER_A, RLS_PASS_A, RLS_USER_B and RLS_PASS_B.")
   process.exit(1)
 }
 

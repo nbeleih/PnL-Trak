@@ -1,6 +1,6 @@
 # Database
 
-Postgres 17 on Supabase, project ref `qdxbylfvsclfoqhubmov`. Migrations in
+Postgres 17 on Supabase. Migrations in
 `supabase/migrations/`, applied in order:
 
 | Migration | Contents |

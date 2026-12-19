@@ -48,8 +48,7 @@ npm run dev
 
 ### Supabase setup
 
-Migrations live in `supabase/migrations/` and have been applied to the
-project `qdxbylfvsclfoqhubmov` (PnL Trak). To reproduce on a fresh project:
+Migrations live in `supabase/migrations/`. To set up a fresh project:
 
 1. Create a Supabase project.
 2. Run each file in `supabase/migrations/` in order (SQL editor or

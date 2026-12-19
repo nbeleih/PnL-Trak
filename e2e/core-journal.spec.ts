@@ -4,10 +4,16 @@ import { expect, test } from "@playwright/test"
  * Core journal flow: sign in -> dashboard -> quick-add a trade ->
  * verify detail -> delete it -> confirm it's gone.
  *
- * Requires a confirmed user (defaults to the dev demo account).
+ * Requires a confirmed user, passed via E2E_EMAIL / E2E_PASSWORD.
  */
-const EMAIL = process.env.E2E_EMAIL ?? "pnltrak.demo.user@gmail.com"
-const PASSWORD = process.env.E2E_PASSWORD ?? "demo-password-123"
+const EMAIL = process.env.E2E_EMAIL ?? ""
+const PASSWORD = process.env.E2E_PASSWORD ?? ""
+
+test.beforeAll(() => {
+  if (!EMAIL || !PASSWORD) {
+    throw new Error("Set E2E_EMAIL and E2E_PASSWORD to run the e2e tests.")
+  }
+})
 
 test("sign in, add a trade, see it, delete it", async ({ page }) => {
   await page.goto("/login")
