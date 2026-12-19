@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useState } from "react";
 
 import { forgotPassword, type AuthState } from "@/lib/auth/actions";
 import { Turnstile, TURNSTILE_ENABLED } from "@/components/auth/turnstile";
@@ -18,14 +18,16 @@ export function ForgotPasswordForm() {
   );
   const [captchaToken, setCaptchaToken] = useState("");
   const [captchaKey, setCaptchaKey] = useState(0);
+  const [handledState, setHandledState] = useState(state);
 
   // Turnstile tokens are single-use; get a fresh one after a failed submit.
-  useEffect(() => {
+  if (state !== handledState) {
+    setHandledState(state);
     if (state.error) {
       setCaptchaToken("");
       setCaptchaKey((k) => k + 1);
     }
-  }, [state]);
+  }
 
   return (
     <div className="space-y-6">

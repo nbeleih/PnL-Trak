@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -16,6 +16,10 @@ import { SymbolPicker } from "@/components/settings/symbol-picker";
 import { resolveUserSymbols } from "@/lib/trades/symbols";
 
 const COMMON_CURRENCIES = ["USD", "EUR", "GBP", "CAD", "AUD", "JPY", "CHF"];
+
+const subscribeNever = () => () => {};
+const getDeviceTimezone = () =>
+  Intl.DateTimeFormat().resolvedOptions().timeZone || null;
 
 type Props = {
   defaults: {
@@ -41,19 +45,21 @@ export function PreferencesFields({
   showWeekendToggle = true,
   showSymbolPicker = false,
 }: Props) {
-  const [timezone, setTimezone] = useState(defaults.timezone);
+  const [pickedTimezone, setPickedTimezone] = useState<string | null>(null);
+  // Null during the server render, where the device is unknown.
+  const deviceTimezone = useSyncExternalStore(
+    subscribeNever,
+    getDeviceTimezone,
+    () => null
+  );
+  const detectedTimezone =
+    detectTimezone && defaults.timezone === "UTC" ? deviceTimezone : null;
+  const timezone = pickedTimezone ?? detectedTimezone ?? defaults.timezone;
   const [showWeekends, setShowWeekends] = useState(defaults.showWeekends);
   const timezones =
     typeof Intl.supportedValuesOf === "function"
       ? Intl.supportedValuesOf("timeZone")
       : [defaults.timezone];
-
-  useEffect(() => {
-    if (detectTimezone && defaults.timezone === "UTC") {
-      const detected = Intl.DateTimeFormat().resolvedOptions().timeZone;
-      if (detected) setTimezone(detected);
-    }
-  }, [detectTimezone, defaults.timezone]);
 
   return (
     <>
@@ -75,7 +81,7 @@ export function PreferencesFields({
           name="timezone"
           value={timezone}
           onValueChange={(value) => {
-            if (value) setTimezone(value);
+            if (value) setPickedTimezone(value);
           }}
         >
           <SelectTrigger id="timezone" className="w-full">
