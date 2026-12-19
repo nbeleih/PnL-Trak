@@ -46,3 +46,10 @@ next-env.d.ts
 /playwright-report/
 /blob-report/
 /playwright/.cache/
+
+# local secrets and tool settings
+*.key
+*.p12
+/supabase/.temp/
+/supabase/.branches/
+.claude/settings.local.json
