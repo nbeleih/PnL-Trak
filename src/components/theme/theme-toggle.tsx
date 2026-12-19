@@ -2,7 +2,7 @@
 
 import { useTheme } from "next-themes";
 import { Monitor, Moon, Sun } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 
 import { cn } from "@/lib/utils";
 
@@ -12,6 +12,8 @@ const OPTIONS = [
   { value: "dark", label: "Dark", icon: Moon },
 ] as const;
 
+const subscribeNever = () => () => {};
+
 /**
  * Light / System / Dark segmented control. Theme is a device preference,
  * stored by next-themes in localStorage. Rendered only after mount so the
@@ -19,8 +21,11 @@ const OPTIONS = [
  */
 export function ThemeToggle({ className }: { className?: string }) {
   const { theme, setTheme } = useTheme();
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+  const mounted = useSyncExternalStore(
+    subscribeNever,
+    () => true,
+    () => false
+  );
 
   return (
     <div
